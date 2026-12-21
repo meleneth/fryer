@@ -64,6 +64,34 @@ module Fryer
           end
         end
 
+        fragment :fryer_pickup_beacon do |strength: 1|
+          sequence do
+            parallel do
+              scale ticks: 60, from: 1, to: 1.13, ease: :in_out_cubic
+              glow ticks: 60, from: 0.2, to: strength, ease: :in_out_cubic
+            end
+            parallel do
+              scale ticks: 60, from: 1.13, to: 1, ease: :in_out_cubic
+              glow ticks: 60, from: strength, to: 0.2, ease: :in_out_cubic
+            end
+          end
+        end
+
+        fragment :fryer_pickup_collect do |strength: 2|
+          parallel do
+            scale ticks: 100, from: 0.45, to: 1, ease: :out_elastic
+            glow ticks: 100, from: strength, to: 0, ease: :out_quad
+            flash ticks: 24, from: 0.8, to: 0, ease: :out_quad
+          end
+        end
+
+        fragment :fryer_incoming_warning do |urgency:|
+          parallel do
+            scale ticks: 120, from: 0.85, to: 1.1, ease: :in_out_cubic
+            glow ticks: 120, from: 0.2, to: urgency, ease: :out_quad
+          end
+        end
+
         fragment :fryer_gravity do |color:, radius:, strength:, count: 70|
           sequence do
             parallel do

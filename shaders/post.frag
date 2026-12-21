@@ -24,7 +24,8 @@ uint glyphBits(uint ch){
 vec3 named(vec3 c){
     float count=u.labelStyle.x;
     if(count<1.)return c;
-    vec2 p=uv*u.viewport.xy;
+    // SDL GPU clip-space Y points up; glyph rows are top-to-bottom.
+    vec2 p=vec2(uv.x,1.-uv.y)*u.viewport.xy;
     float cell=max(1.,floor(min(u.viewport.y*.035,(u.viewport.x-12.)/(count*4.))));
     cell=min(cell,5.);
     vec2 origin=vec2(6.,u.labelStyle.z>.5?u.viewport.y-5.*cell-8.:8.);

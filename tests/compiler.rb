@@ -65,4 +65,21 @@ check kit_fixture.first.tracks.any? { |t| t.kind == :confetti && t.start == 20 &
 check kit_fixture.first.tracks.any? { |t| t.ease == :out_elastic }
 rejects { Fryer.define { kit :missing } }
 rejects { Fryer.define { recipe(:bad) { confetti ticks: 5, from: 0, to: 100, count: 257 } } }
+
+cue_fixture = Fryer.define do
+  kit :juice
+  recipe :beacon do
+    use :fryer_pickup_beacon, strength: 1.3
+  end
+  recipe :collect do
+    use :fryer_pickup_collect
+  end
+  recipe :incoming do
+    param :urgency, default: 0, min: 0, max: 1
+    use :fryer_incoming_warning, urgency: bind(:urgency)
+  end
+end
+check cue_fixture[0].tracks.any? { |t| t.kind == :scale && t.start == 60 }
+check cue_fixture[1].tracks.any? { |t| t.kind == :flash }
+check cue_fixture[2].tracks.any? { |t| t.kind == :glow }
 puts "Fryer compiler: all checks passed"

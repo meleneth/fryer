@@ -52,6 +52,7 @@ float scan(vec2 p,float t){return .7+.3*sin(p.y*150.+t*5.);}
 
 // Seven-segment numeric display mask; counter values come from recipe bindings.
 float digit(vec2 p,int n){
+    p.y=-p.y; // seven-segment geometry uses top-down glyph rows
     const int bits[10]=int[10](63,6,91,79,102,109,125,7,127,111);
     int b=bits[clamp(n,0,9)];
     float d=5.;
@@ -202,4 +203,69 @@ vec4 fryerMeter(vec2 uv,float fill,float trail,float glow,float flash,float t,ve
     float sparks=pow(max(0.,sin(x*96.+q.y*12.-t*22.)),14.);
     rgb+=vec3(1.,.52,.13)*sparks*exp(-abs(x-f)*a*5.)*exp(-abs(q.y)*4.)*flash;
     return vec4(rgb,clamp(inside+neon(d,.15)*(.24+glow*.18),0.,1.));
+}
+
+// Gameplay cues. Local coordinates are isotropic [-1,1]; positive Y is down.
+// These are independent of the gallery and can be layered over existing meshes.
+float fryerPickupGlyph(vec2 p,float type){
+    if(type<.5) return min(boxSdf(p,vec2(.055,.19),.025),boxSdf(p,vec2(.19,.055),.025));
+    if(type<1.5) {
+        float d=min(segment(p,vec2(.08,-.19),vec2(-.09,.025)),segment(p,vec2(-.09,.025),vec2(.075,.025)));
+        return min(d,segment(p,vec2(.075,.025),vec2(-.08,.19)))-.035;
+    }
+    return abs(hex(p,.16))-.024;
+}
+vec3 fryerPickupBeacon(vec2 p,float t,float scale,float glow,float type,vec3 col){
+    p/=max(scale,.4);
+    float r=length(p),a=atan(p.y,p.x);
+    float sweep=.32+.68*pow(.5+.5*cos(a-t*3.),5.);
+    float ring=neon(r-.47,.018)*(.55+sweep*1.8);
+    float segmented=neon(r-.66,.014)*smoothstep(.0,.3,cos(a*8.-t*2.));
+    vec3 c=col*(ring+segmented*(.4+glow*.5));
+    for(int i=0;i<4;i++){
+        float theta=t*1.8+float(i)*TAU/4.;
+        vec2 q=rot(-theta)*(p-.72*vec2(cos(theta),sin(theta)));
+        float diamond=abs(q.x)+abs(q.y)-.055;
+        c+=mix(col,vec3(1),.6)*neon(diamond,.014)*(1.+glow*.4);
+    }
+    c+=col*neon(r-.53,.095)*.22;
+    // Identifier floats above the hull rather than covering its art.
+    float glyph=fryerPickupGlyph((p-vec2(0,-.78))*2.,type);
+    c+=mix(col,vec3(1),.45)*mask(glyph)*1.7;
+    return c;
+}
+vec3 fryerPickupCollect(vec2 p,float age,float scale,float glow,float flash,float type,vec3 col){
+    float t=clamp(age,0.,1.),fade=1.-t,r=length(p);
+    float wave=.12+.77*(1.-pow(fade,3.));
+    vec3 c=col*neon(r-wave,.018)*fade*2.4;
+    c+=mix(col,vec3(1),.6)*neon(r-max(.05,wave-.13),.035)*fade*fade;
+    for(int i=0;i<12;i++){
+        float k=float(i),angle=TAU*k/12.+.24*sin(k*31.);
+        vec2 q=rot(-angle)*p;
+        float distance=.13+(.43+.27*hash21(vec2(k,type)))*(1.-fade*fade);
+        float streak=segment(q,vec2(distance,0),vec2(distance-.12*fade,0));
+        c+=mix(col,vec3(1),.45)*neon(streak,.012)*fade*1.9;
+    }
+    vec2 q=(p-vec2(0,-.42*t))/max(scale,.35);
+    c+=mix(col,vec3(1),.65)*mask(fryerPickupGlyph(q*1.3,type))*fade*(1.4+glow*.5);
+    c+=col*exp(-r*r*35.)*flash*1.8;
+    return c;
+}
+vec3 fryerIncomingWarning(vec2 p,float time,float urgency,float scale,float glow,vec3 col){
+    float u=clamp(urgency,0.,1.);
+    p/=max(scale,.5);
+    float r=length(p),a=fract(atan(p.y,p.x)/TAU+1.);
+    float pulse=.65+.35*cos(time*(6.+u*5.));
+    float ring=neon(r-.79,.025)*smoothstep(.05,.25,cos(a*TAU*12.));
+    float remaining=step(a,1.-u);
+    vec3 c=col*ring*(.24+remaining*1.5);
+    // Two inward-pointing chevrons, moving inward with escalating cadence.
+    for(int i=0;i<2;i++){
+        float x=-.35+float(i)*.43+.065*sin(time*(5.+u*4.)-float(i));
+        float d=min(segment(p,vec2(x-.14,-.30),vec2(x+.14,0)),
+                    segment(p,vec2(x-.14,.30),vec2(x+.14,0)));
+        c+=mix(col,vec3(1),.25)*neon(d,.05)*(1.+glow*.35)*pulse;
+    }
+    c+=col*neon(r-.68,.075)*(.10+.35*u);
+    return c;
 }

@@ -234,3 +234,15 @@ displayed fill, a separate animated damage/gain trail, and the sampled effect
 channels. Repeated damage starts from the current trail instead of snapping.
 The shared GLSL `fryerMeter` material renders the filled amount, lingering
 damage, gain, segmented chassis, edge flash and emissive glow.
+
+### Gameplay cues
+
+The juice kit includes three composable fragments: `fryer_pickup_beacon`
+(looping 120-tick scale and glow, adjustable strength), `fryer_pickup_collect`
+(elastic collection pop, adjustable glow strength), and
+`fryer_incoming_warning` (sample by normalized urgency rather than elapsed time).
+The corresponding GLSL materials `fryerPickupBeacon`, `fryerPickupCollect`
+and `fryerIncomingWarning` accept isotropic local coordinates, tint and sampled
+recipe values. Pickup types 0, 1 and 2 represent heal, rapid and shield; warning
+chevrons point along local +X, so consumers rotate into their predicted entry
+direction. Compose these over a game's own hull, icon or warning UI.
