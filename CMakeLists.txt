@@ -68,7 +68,7 @@ if(FRYER_BUILD_GALLERY)
         add_custom_command(OUTPUT "${output}"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${shader_dir}"
             COMMAND ${compile}
-            DEPENDS "${source}" shaders/fryer.glsl shaders/gallery_common.glsl shaders/materials.glsl shaders/interface.glsl shaders/spectacle.glsl
+            DEPENDS "${source}" shaders/fryer.glsl shaders/combat.glsl shaders/gallery_common.glsl shaders/materials.glsl shaders/interface.glsl shaders/spectacle.glsl
             VERBATIM)
         list(APPEND shader_outputs "${output}")
     endforeach()

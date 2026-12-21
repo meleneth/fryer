@@ -24,8 +24,8 @@ vec3 spectacleShowcase(int id,vec2 p,float t,float phase,float fill,float glow,f
         c+=col*beam*pow(fill,3.)*1.7+vec3(.85,1,1)*pow(beam,4.)*step(.84,fill);
     }else if(id==4){ // curved ion trails with progressive head
         float xx=p.x-mix(-.45,.6,fill);float y=p.y-.12*sin(p.x*7.+t*2.);
-        float tail=exp(-abs(y)*38.)*exp(-abs(xx)*2.9)*step(xx,0.);
-        c+=col*tail*(.6+trail*1.5)+vec3(.7,1,1)*exp(-(xx*xx+y*y)*120.)*2.;
+        vec4 ribbon=fryerRibbon(clamp(-xx/1.3,0.,1.),.6+trail*1.5,y/.10,col,vec3(.7,1,1.8),false);
+        c+=ribbon.rgb*ribbon.a*step(xx,0.)+vec3(.7,1,1)*exp(-(xx*xx+y*y)*120.)*2.;
     }else if(id==5){ // cone flame / blast field
         float sector=angularWindow(a,0.,.58);
         float wave=exp(-abs(r-fill*1.05)*7.);
@@ -38,12 +38,14 @@ vec3 spectacleShowcase(int id,vec2 p,float t,float phase,float fill,float glow,f
     }else if(id==7){ // staggered curving missiles and tapering exhaust
         for(int i=0;i<4;i++){float k=float(i),x=mix(-.80,.82,clamp(fill*1.3-k*.10,0.,1.));
             vec2 q=p-vec2(x,(k-1.5)*.23+.065*sin(p.x*10.+k));
-            c+=col*exp(-abs(q.y)*35.)*exp(-abs(q.x)*5.)*step(q.x,0.);
+            vec4 exhaust=fryerRibbon(clamp(-q.x/.55,0.,1.),1.6,q.y/.095,col,vec3(2.4,2.0,1.3),true);
+            c+=exhaust.rgb*exhaust.a*step(q.x,0.);
             c+=vec3(1,.93,.78)*mask(abs(q.x)*.8+abs(q.y)-.055);}
     }else if(id==8){ // falling meteor, contact crater, secondary ejecta
         vec2 q=p-vec2(mix(-.55,0.,min(fill*2.,1.)),mix(-.65,0.,min(fill*2.,1.)));
         c+=col*exp(-length(q)*9.)*(1.-smoothstep(.45,.62,fill))*2.;
-        c+=col*neon(r-max(0.,fill-.5)*1.7,.033)*step(.5,fill)*(1.-fill)*2.;
+        vec4 blast=fryerCombatEffect(p,clamp((fill-.5)*2.,0.,1.),FRYER_PLASMA,vec3(1.));
+        c+=blast.rgb*blast.a*step(.5,fill);
         c+=vec3(.17,.05,.025)*mask(r-.28)*step(.5,fill);
     }else if(id==9){ // expanding diamond cracks along crystalline fracture
         float d=abs(p.x)+abs(p.y)-(.12+fill*.8);

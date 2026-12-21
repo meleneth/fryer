@@ -246,3 +246,22 @@ and `fryerIncomingWarning` accept isotropic local coordinates, tint and sampled
 recipe values. Pickup types 0, 1 and 2 represent heal, rapid and shield; warning
 chevrons point along local +X, so consumers rotate into their predicted entry
 direction. Compose these over a game's own hull, icon or warning UI.
+
+
+## Reusable combat materials
+
+Include `shaders/combat.glsl` in fragment shaders (GLSL 450, normal offline
+include support). `fryerRibbon(age, intensity, lateral, outer, hot, taper)`
+evaluates a projectile ribbon or tapered exhaust; signed lateral coordinates
+are normalized across the ribbon and age runs from head (0) to tail (1).
+`fryerCombatEffect(uv, progress, kind, tint)` evaluates coating, electric
+strike, plasma ignition, pressure wave, mist, corona, rail muzzle flash,
+capture or vortex using the named `FRYER_*` constants. Both return linear HDR
+RGB and alpha suitable for source-alpha additive composition; they do not
+read wall-clock time, own a device, or depend on a game. `fryerGlowTap` and
+`fryerGlowBoundary` support asset-specific emission sampling.
+
+Vectorburn supplies the trail history, palette, gameplay effect IDs and
+normalized ages. The shared gallery's ion trails, missile exhaust and meteor
+impact also use these same material functions. Parallax owns the stream and
+blend pipelines. Improve the shader once and every pinned consumer can update.
