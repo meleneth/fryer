@@ -1,0 +1,18 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+require "fryer"
+require "fileutils"
+abort "usage: fryer compile RECIPES.rb OUTPUT.hpp" unless ARGV.size == 3 && ARGV.first == "compile"
+_, input, output = ARGV
+# Authoring files are trusted Ruby; the runtime receives only generated data.
+recipes = eval(File.read(input), TOPLEVEL_BINDING, input)
+abort "recipe file must return Fryer.define" unless recipes.is_a?(Array) && recipes.all? { |r| r.is_a?(Fryer::Recipe) }
+generated = Fryer.compile(recipes)
+FileUtils.mkdir_p(File.dirname(output))
+tmp = "#{output}.#{Process.pid}.tmp"
+begin
+  File.write(tmp, generated)
+  File.rename(tmp, output)
+ensure
+  FileUtils.rm_f(tmp)
+end
