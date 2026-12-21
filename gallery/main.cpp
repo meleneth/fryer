@@ -1,5 +1,6 @@
 #include "fryer/shader.hpp"
 #include "recipes.hpp"
+#include "catalog.hpp"
 #include <SDL3/SDL.h>
 #include <array>
 #include <fstream>
@@ -10,28 +11,13 @@
 
 namespace {
 using namespace fryer;
-constexpr std::array<Color,25> colors{{
-    {255,57,109,255},{112,255,218,255},{98,255,155,255},{255,183,65,255},
-    {57,167,255,255},{255,91,91,255},{105,190,255,255},{255,66,86,255},
-    {131,255,195,255},{180,155,255,255},{255,206,97,255},{255,98,103,255},
-    {97,234,255,255},{255,105,64,255},{118,252,201,255},{190,103,255,255},
-    {94,255,236,255},{255,102,223,255},{255,183,100,255},{164,140,255,255},
-    {255,93,32,255},{101,228,255,255},{255,197,68,255},{141,255,144,255},{196,87,255,255}
-}};
-constexpr std::array<std::string_view,25> ids{
-    "critical_hit","level_up","perfect_pickup","combo_overload","turbo_ignition","big_red_button",
-    "shield_break","health_damage","experience_gain","cooldown_ready","rare_loot","floating_damage",
-    "dash_afterimage","danger_telegraph","notification","screen_wipe","plasma_aura",
-    "chromatic_shockwave","pixel_dissolve","vortex_portal",
-    "comic_slam","prism_shatter","jackpot_confetti","elastic_badge","gravity_burst"
-};
-constexpr unsigned gallery_columns=5,gallery_rows=5;
-static_assert(ids.size()==gallery_columns*gallery_rows && colors.size()==ids.size());
+using namespace fryer::gallery;
+constexpr unsigned gallery_columns=columns,gallery_rows=rows;
 class Gpu {
 public:
     SDL_Window* window=nullptr;
     SDL_GPUDevice* device=nullptr;
-    SDL_GPUGraphicsPipeline* scene=nullptr;
+    std::array<SDL_GPUGraphicsPipeline*,page_count> scenes{};
     SDL_GPUGraphicsPipeline* post=nullptr;
     SDL_GPUGraphicsPipeline* effects=nullptr;
     SDL_GPUTexture* canvas=nullptr;
@@ -44,7 +30,7 @@ public:
             SDL_WaitForGPUIdle(device);
             if(canvas) SDL_ReleaseGPUTexture(device,canvas);
             if(sampler) SDL_ReleaseGPUSampler(device,sampler);
-            if(scene) SDL_ReleaseGPUGraphicsPipeline(device,scene);
+            for(auto* scene:scenes) if(scene) SDL_ReleaseGPUGraphicsPipeline(device,scene);
             if(post) SDL_ReleaseGPUGraphicsPipeline(device,post);
             if(effects) SDL_ReleaseGPUGraphicsPipeline(device,effects);
             if(claimed) SDL_ReleaseWindowFromGPUDevice(device,window);
@@ -103,7 +89,11 @@ public:
         if(!device) return false;
         claimed=SDL_ClaimWindowForGPUDevice(device,window);
         if(!claimed) return false;
-        scene=pipeline("scene.frag.spv",SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,0);
+        constexpr std::array shader_names{"scene.frag.spv","materials.frag.spv","interface.frag.spv","spectacle.frag.spv"};
+        for(unsigned i=0;i<scenes.size();++i) {
+            scenes[i]=pipeline(shader_names[i],SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,0);
+            if(!scenes[i]) return false;
+        }
         effects=pipeline("effect.frag.spv",SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,0,true);
         post=pipeline("post.frag.spv",SDL_GetGPUSwapchainTextureFormat(device,window),1);
         SDL_GPUSamplerCreateInfo info{};
@@ -111,7 +101,7 @@ public:
         info.mipmap_mode=SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
         info.address_mode_u=info.address_mode_v=info.address_mode_w=SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         sampler=SDL_CreateGPUSampler(device,&info);
-        return scene && post && effects && sampler;
+        return post && effects && sampler;
     }
     bool resize(Uint32 w,Uint32 h) {
         if(canvas && w==width && h==height) return true;
@@ -145,7 +135,7 @@ public:
         SDL_SetGPUScissor(pass,&bounds);
         const auto values=shader_uniforms(state,age,length,unsigned(bounds.w),unsigned(bounds.h),
                                          selected,colors[selected],settings,false);
-        SDL_BindGPUGraphicsPipeline(pass,scene);
+        SDL_BindGPUGraphicsPipeline(pass,scenes[page(selected)]);
         SDL_PushGPUFragmentUniformData(cmd,0,&values,sizeof(values));
         SDL_DrawGPUPrimitives(pass,3,1,0,0);
         SDL_BindGPUGraphicsPipeline(pass,effects);
@@ -171,11 +161,12 @@ public:
         info.texture=canvas;info.clear_color={.025f,.04f,.064f,1};
         info.load_op=SDL_GPU_LOADOP_CLEAR;info.store_op=SDL_GPU_STOREOP_STORE;
         auto* pass=SDL_BeginGPURenderPass(cmd,&info,1,nullptr);
-        std::array<ShaderUniforms,ids.size()> post_values{};
-        std::array<SDL_Rect,ids.size()> post_bounds{};
+        std::array<ShaderUniforms,page_size> post_values{};
+        std::array<SDL_Rect,page_size> post_bounds{};
         if(overview) {
             constexpr unsigned columns=gallery_columns,rows=gallery_rows;
-            for(unsigned i=0;i<ids.size();++i) {
+            for(unsigned local_index=0;local_index<page_size;++local_index) {
+                const auto i=first(page(selected))+local_index;
                 const auto recipe=generated::recipes[i];
                 const auto total=duration(recipe);
                 const auto elapsed=clock+i*17;
@@ -183,14 +174,14 @@ public:
                 const auto local=elapsed%period;
                 Bindings bindings;bindings.set(recipe,"power",power);
                 const auto preview=sample(recipe,local,static_cast<std::uint32_t>(elapsed/period+i*41),settings,bindings);
-                const unsigned col=i%columns,row=i/columns;
+                const unsigned col=local_index%columns,row=local_index/columns;
                 const int x=static_cast<int>(col*w/columns),y=static_cast<int>(row*h/rows);
                 const int right=static_cast<int>((col+1)*w/columns),bottom=static_cast<int>((row+1)*h/rows);
                 auto bounds=SDL_Rect{x+2,y+2,right-x-4,bottom-y-4};
                 tile(cmd,pass,preview,local,total,i,settings,bounds);
-                post_bounds[i]=bounds;
-                post_values[i]=shader_uniforms(preview,local,total,unsigned(std::max(1,bounds.w)),unsigned(std::max(1,bounds.h)),i,colors[i],settings);
-                shader_label(post_values[i],ids[i],i==selected,true);
+                post_bounds[local_index]=bounds;
+                post_values[local_index]=shader_uniforms(preview,local,total,unsigned(std::max(1,bounds.w)),unsigned(std::max(1,bounds.h)),i,colors[i],settings);
+                shader_label(post_values[local_index],ids[i],i==selected,true);
             }
         } else {
             tile(cmd,pass,state,age,length,selected,settings,{0,0,static_cast<int>(w),static_cast<int>(h)});
@@ -199,7 +190,7 @@ public:
         info.texture=output;
         pass=SDL_BeginGPURenderPass(cmd,&info,1,nullptr);
         if(overview) {
-            for(unsigned i=0;i<ids.size();++i) post_tile(cmd,pass,post_values[i],post_bounds[i]);
+            for(unsigned i=0;i<page_size;++i) post_tile(cmd,pass,post_values[i],post_bounds[i]);
         } else {
             auto values=shader_uniforms(state,age,length,w,h,selected,colors[selected],settings);
             shader_label(values,ids[selected],true,false);
@@ -212,6 +203,7 @@ public:
 }
 int main() {
     using namespace fryer;
+    using namespace fryer::gallery;
     if(generated::recipes.size()!=ids.size()) {std::cerr<<"gallery catalog size mismatch\n";return 1;}
     for(unsigned i=0;i<ids.size();++i) if(generated::recipes[i].name!=ids[i]) {
         std::cerr<<"gallery recipe mismatch: "<<ids[i]<<'\n'; return 1;
@@ -227,10 +219,10 @@ int main() {
     const auto start=SDL_GetTicks();
     auto now=[&] { return (SDL_GetTicks()-start)*tick_hz/1000; };
     auto title=[&] {
-        std::string value="Fryer / "+std::to_string(selected+1)+"/"+std::to_string(ids.size())+" "+std::string(ids[selected])+
+        std::string value="Fryer / Page "+std::to_string(page(selected)+1)+"/"+std::to_string(page_count)+" "+std::string(titles[page(selected)])+" | "+std::to_string(selected+1)+"/"+std::to_string(ids.size())+" "+std::string(ids[selected])+
             " | Heat "+std::to_string(settings.heat).substr(0,4)+" Power "+std::to_string(power).substr(0,4)+
             (overview?" | Click a tile":" | G: overview")+
-            (settings.reduced_motion?" | Reduced motion":"")+" | Arrows: select / Space: replay / A: auto replay / Esc: back / R: motion / W,S: power";
+            (settings.reduced_motion?" | Reduced motion":"")+" | 1-4 / PgUp,PgDn: pages / Arrows: select / Space: replay / A: auto / Esc: back / R: motion / W,S: power";
         SDL_SetWindowTitle(gpu.window,value.c_str());
     };
     auto trigger=[&] {began=now();++seed;};
@@ -238,8 +230,9 @@ int main() {
         int w=1,h=1;SDL_GetWindowSize(gpu.window,&w,&h);
         unsigned x=static_cast<unsigned>(std::clamp(xpos/std::max(1,w)*gallery_columns,0.f,float(gallery_columns)-.001f));
         unsigned y=static_cast<unsigned>(std::clamp(ypos/std::max(1,h)*gallery_rows,0.f,float(gallery_rows)-.001f));
-        return y*gallery_columns+x;
+        return fryer::gallery::tile(page(selected),x,y);
     };
+    auto select_page=[&](unsigned p) {selected=first(p);overview=true;trigger();};
     title();
     while(running) {
         SDL_Event e;
@@ -258,6 +251,12 @@ int main() {
             if(e.type==SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 switch(e.key.key) {
                 case SDLK_ESCAPE: if(overview) running=false; else {overview=true;trigger();} break;
+                case SDLK_1: select_page(0);break;
+                case SDLK_2: select_page(1);break;
+                case SDLK_3: select_page(2);break;
+                case SDLK_4: select_page(3);break;
+                case SDLK_PAGEUP: select_page((page(selected)+page_count-1)%page_count);break;
+                case SDLK_PAGEDOWN: select_page((page(selected)+1)%page_count);break;
                 case SDLK_LEFT: selected=(selected+ids.size()-1)%ids.size();overview=false;trigger();break;
                 case SDLK_RIGHT: selected=(selected+1)%ids.size();overview=false;trigger();break;
                 case SDLK_SPACE: overview=false;trigger();break;

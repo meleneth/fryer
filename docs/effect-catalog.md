@@ -35,10 +35,32 @@ are described in Ruby; C++ evaluates them; GLSL renders the material.
 | Elastic badge | Overshooting squash/stretch, thick checkmark badge, impact follow-through |
 | Gravity burst | Inward contracting ring, collapse, outward detonation and distortion |
 
-The overview plays all 25 actual compiled recipes with staggered start times, seeded repeat cycles, and clipped per-tile HDR and post passes. Selecting a tile plays the same timeline at full scale. The first twenty recipes are retained. The `juice` kit is independently importable into game recipes; all emitters and post-processing channels are renderer-independent runtime data. The second pass operates on an HDR scene
+The paginated overview plays the visible 25 of the 100 actual compiled recipes with staggered start times, seeded repeat cycles, and clipped per-tile HDR and post passes. Selecting a tile plays the same timeline at full scale. The first twenty recipes are retained. The `juice` kit is independently importable into game recipes; all emitters and post-processing channels are renderer-independent runtime data. The second pass operates on an HDR scene
 texture, not just a renamed geometry glow. There is currently no texture history
 or screen-space physics. The bloom is a compact multi-tap filter, not a full
 downsample/upsample bloom pyramid.
+
+## 75 additional effects (pages 2–4)
+
+The pages use separate graphics pipelines and GLSL material functions so new
+technique families do not inflate the original scene shader. Their timing is
+authored with 21 reusable `fryer_scene_*` fragments in the juice kit. The
+gallery catalog composes those fragments with per-effect color and runtime
+power bindings; the scene shaders remain independent of gameplay.
+
+| Page | 25 material studies |
+| --- | --- |
+| Procedural materials | Molten basalt, frost bloom, aurora ribbons, soap film, brushed gold, liquid mercury, circuit trace, stained glass, carbon fiber, hologram weave, lightning cage, ember plume, acid pool, bioluminescent spores, cosmic nebula, water caustics, oil slick, glitch fabric, crystal geode, volcanic fissure, plasma sun, ink marbling, spectral ghost, laser lattice, diamond facets |
+| Reactive UI & rewards | Segmented armor, overheal reservoir, mana vial, overcharge capacitor, milestone bar, radial countdown, ammo belt, combo odometer, rank insignia, victory seal, legendary card, loot beacon, card flip, coin counter, objective locator, checkpoint banner, achievement medal, selection brackets, lock release, menu ripple, tab slider, slider knob, directional damage, reward wheel, star upgrade |
+| Combat & transitions | Crescent slash, cross cut, forked lightning, rail cannon, ion contrail, cone blast, radial barrage, missile salvo, meteor strike, diamond rupture, ritual circle, portal collapse, gravitational lens, warp corridor, flame wall, ice lance, healing bloom, toxic miasma, shield deflect, blink step, ash disintegration, iris transition, checkerboard wipe, radial curtain, spectral supernova |
+
+Highlights include thin-film interference, an anisotropic brushed metal
+surface, smooth-union metaballs, two-nearest-cell Voronoi seams, noise-warped
+plasma, separate meter reservoirs, actual animated numeric glyphs, a
+front/back card flip, direction-limited slash masks, a sample-space
+gravitational lens, and spatially different reveals. As with the original
+gallery, the GLSL output feeds the existing instanced effect overlays and HDR
+post pass. The hover and focused labels continue to display exact recipe IDs.
 
 ## Design backlog - the high-value gaps
 

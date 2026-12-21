@@ -18,7 +18,10 @@ bash build.sh
 ```
 
 **Shader gallery is now the primary executable.** It opens a five-by-five
-overview of 25 shader-authored scenes. Every tile samples its compiled recipe on a staggered looping timeline and runs the same GPU passes as the full view. Every tile has its exact recipe ID in the image, highlighted on hover, and the focused scene shows its ID at the top. Hover also identifies it in the window title; click to open, or use left/right to select. Space retriggers, G returns to
+overview across **four pages and 100 shader-authored scenes**. The pages are
+Classic Juice, Procedural Materials, Reactive UI & Rewards, and Combat &
+Transitions. Press **1–4** or Page Up / Page Down to change page. Only the
+visible page's 25 entries are sampled and rendered. Every tile samples its compiled recipe on a staggered looping timeline and runs the same GPU passes as the full view. Every tile has its exact recipe ID in the image, highlighted on hover, and the focused scene shows its ID at the top. Hover also identifies it in the window title; click to open, or use left/right to select. Space retriggers, G returns to
 the overview, A toggles autoplay, up/down changes heat, W/S changes the recipe
 power binding, R enables reduced motion, and Escape backs out to the overview (Escape there quits).
 
@@ -27,7 +30,7 @@ feeds a second pass with localized UV distortion, RGB channel separation,
 multi-tap bright-region bloom, optional pixelation, vignette and tone mapping.
 It includes procedural shield lattices, plasma, velocity tunnels, portal
 membranes, dissolves, holographic loot, actual masked progress bars, animated
-numeric counters and a diagonal screen wipe. Five additional showcases add comic slam, prism fracture, jackpot confetti, elastic badge and gravity burst. All twenty original scenes remain. See [effect catalog](docs/effect-catalog.md).
+numeric counters and a diagonal screen wipe. Five additional showcases add comic slam, prism fracture, jackpot confetti, elastic badge and gravity burst. The original 25 scenes remain on page one. See [effect catalog](docs/effect-catalog.md).
 
 For a runtime-only build, no Ruby, SDL or Manyfold is required:
 
@@ -169,7 +172,8 @@ binding 0. No GPU buffer allocation is required per particle.
 The shipped `shaders/fryer.glsl` contains the original rotating shimmer star as `shimmerStar`, plus `comicImpact`, `prismFracture`, `jackpotCrown`, `elasticBadge`, and `gravityBurst`. These return HDR emissive contributions for game materials, parameterized by local coordinates, time, normalized phase, numeric value and tint. It also contains reusable masks, distance functions,
 domain-warped noise, palettes, numeric glyphs, energy outlines, and radial-wave
 UV displacement. `shaders/post.frag` consumes an arbitrary scene color texture.
-The gallery's `scene.frag` is showcase-specific and demonstrates composition
+The gallery's four scene shaders (`scene.frag`, `materials.frag`, `interface.frag`,
+`spectacle.frag`) are showcase-specific and demonstrates composition
 of those common primitives; it is not a mandatory game renderer.
 
 CMake compiles shader sources offline to SPIR-V and tracks their include file

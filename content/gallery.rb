@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require_relative "gallery_pages"
 Fryer.define do
   kit :juice
   fragment :fireworks do |color:, radius:, count:|
@@ -316,5 +317,7 @@ Fryer.define do
       cycle ticks: 148, from: 0.7, to: 1.3
     end
   end
+
+  Fryer::GalleryPages.install(self)
 
 end

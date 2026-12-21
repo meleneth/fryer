@@ -53,6 +53,21 @@ void main(){
         vec2 swirl=rot(u.post.x*1.3*exp(-dot(p,p)*4.))*p-p;
         offset+=swirl*vec2(u.viewport.y/u.viewport.x,1.)*.5;
     }
+    // Page-two glitch and page-four lens are genuinely sampled scene warps.
+    if(mode==42){
+        float row=floor(uv.y*52.);
+        float tear=step(.67,hash21(vec2(row,floor(u.viewport.z*18.))));
+        offset.x+=tear*(hash21(vec2(row,13.))-.5)*u.post.x*.16;
+    }
+    if(mode==87){
+        float radius=max(length(p),.075);
+        vec2 lens=p*min(.42,.055/(radius*radius))*u.post.x;
+        offset+=lens*vec2(u.viewport.y/u.viewport.x,1.)*.5;
+    }
+    if(mode==86){
+        vec2 swirl=rot(u.post.x*2.*exp(-dot(p,p)*5.))*p-p;
+        offset+=swirl*vec2(u.viewport.y/u.viewport.x,1.)*.5;
+    }
     vec2 q=uv+offset;
     if(u.post.z>0.001)q=mix(q,(floor(q*vec2(160,90))+.5)/vec2(160,90),u.post.z*.5);
     vec2 chroma=p/max(length(p),.001)*u.post.y*pixel*12.;

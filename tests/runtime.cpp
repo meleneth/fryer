@@ -1,6 +1,7 @@
 #include "fryer/runtime.hpp"
 #include "fryer/player.hpp"
 #include "fryer/shader.hpp"
+#include "../gallery/catalog.hpp"
 #include "fryer/meter.hpp"
 #include <iostream>
 #include <cstdlib>
@@ -13,6 +14,18 @@ void check(bool b, std::source_location where=std::source_location::current()) {
     if(!b) { std::cerr<<"runtime assertion failed: "<<where.file_name()<<':'<<where.line()<<'\n'; std::exit(1); }
 }
 int main() {
+    check(gallery::ids.size()==100);
+    for(unsigned page=0;page<gallery::page_count;++page){
+        check(gallery::first(page)==page*25);
+        for(unsigned y=0;y<gallery::rows;++y) for(unsigned x=0;x<gallery::columns;++x){
+            const auto index=gallery::tile(page,x,y);
+            check(gallery::page(index)==page);
+            check(index==page*25+y*5+x);
+        }
+    }
+    check(gallery::tile(3,99,99)==99);
+    check(gallery::first(4)==0);
+
     const std::array tracks{
         Track{Kind::scale, 3, 10, 2, 1, Ease::linear, {}, 0},
         Track{Kind::burst, 0, 20, 0, 100, Ease::out_quad, {255,0,0,255}, 200},
