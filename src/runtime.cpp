@@ -19,6 +19,8 @@ float ease(Ease curve, float p) {
     switch(curve) {
     case Ease::linear: return p;
     case Ease::out_quad: return 1-(1-p)*(1-p);
+    case Ease::in_quad: return p*p;
+    case Ease::in_out_cubic: return p<0.5f?4*p*p*p:1-std::pow(-2*p+2,3.f)/2;
     case Ease::out_back: { float q=p-1; return 1+2.70158f*q*q*q+1.70158f*q*q; }
     }
     return p;
@@ -28,7 +30,26 @@ Tick duration(Recipe recipe) {
     for (const auto& t: recipe.tracks) end=std::max(end,Tick(t.start)+t.duration);
     return end;
 }
-Frame sample(Recipe recipe, Tick age, std::uint32_t seed, Settings settings) {
+bool Bindings::set(Recipe recipe, std::string_view name, float value) {
+    for (unsigned i=0; i<recipe.parameters.size() && i<max_parameters; ++i) {
+        const auto& p=recipe.parameters[i];
+        if(p.name!=name) continue;
+        if(!std::isfinite(value) || value<p.minimum || value>p.maximum) return false;
+        values_[i]=value; names_[i]=p.name; present_[i]=true;
+        return true;
+    }
+    return false;
+}
+float Bindings::resolve(Recipe recipe, Scalar scalar) const {
+    if(scalar.parameter<0) return scalar.offset;
+    const auto i=static_cast<unsigned>(scalar.parameter);
+    if(i>=recipe.parameters.size() || i>=max_parameters) return scalar.offset;
+    const auto& p=recipe.parameters[i];
+    const auto value=present_[i] && names_[i]==p.name && values_[i]>=p.minimum && values_[i]<=p.maximum
+        ?values_[i]:p.initial;
+    return scalar.offset+scalar.multiplier*value;
+}
+Frame sample(Recipe recipe, Tick age, std::uint32_t seed, Settings settings, const Bindings& bindings) {
     Frame f;
     const float heat=std::isfinite(settings.heat)?std::clamp(settings.heat,0.f,2.f):0.f;
     if (heat==0) return f;
@@ -38,15 +59,22 @@ Frame sample(Recipe recipe, Tick age, std::uint32_t seed, Settings settings) {
         const auto key=mix(seed ^ mix(index++));
         if (!t.duration || age<t.start || age-t.start>=t.duration) continue;
         const float p=static_cast<float>(age-t.start)/static_cast<float>(t.duration);
-        const float v=std::lerp(t.from,t.to,ease(t.ease,p));
+        const float v=std::lerp(bindings.resolve(recipe,t.from),bindings.resolve(recipe,t.to),ease(t.ease,p));
         switch(t.kind) {
-        case Kind::scale: f.scale *= std::max(0.f,1+(v-1)*motion); break;
+        case Kind::scale: f.scale = std::clamp(f.scale * std::max(0.f,1+(v-1)*motion),0.f,16.f); break;
         case Kind::shake:
             f.shake.x += v*motion*(unit(key^static_cast<std::uint32_t>(age))*2-1);
             f.shake.y += v*motion*(unit(key^static_cast<std::uint32_t>(age)^0xad43u)*2-1);
             break;
         case Kind::flash: f.flash=std::max(f.flash,std::clamp(v*heat*(settings.reduced_motion?0.25f:1.f),0.f,1.f)); break;
-        case Kind::cycle: if (!settings.reduced_motion) f.tint=hue(v-std::floor(v)); break;
+        case Kind::cycle:
+            if (!settings.reduced_motion) { f.tint=hue(v-std::floor(v)); f.tinted=true; }
+            break;
+        case Kind::stretch_x: f.stretch_x = std::clamp(f.stretch_x * std::max(0.f, 1+(v-1)*motion),0.f,16.f); break;
+        case Kind::stretch_y: f.stretch_y = std::clamp(f.stretch_y * std::max(0.f, 1+(v-1)*motion),0.f,16.f); break;
+        case Kind::rotation: f.rotation += v*motion; break;
+        case Kind::rise: f.rise += v*motion; break;
+        case Kind::glow: f.glow=std::max(f.glow,std::clamp(v*heat,0.f,2.f)); break;
         case Kind::ring:
             if (motion>0 && f.ring_count<f.rings.size()) f.rings[f.ring_count++]={std::max(0.f,v*motion),1-p,t.color};
             break;
