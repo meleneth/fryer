@@ -17,18 +17,18 @@ bash build.sh
 ./build/native/fryer_gallery
 ```
 
-**Shader gallery is now the primary executable.** It opens a five-by-four
-overview of 20 shader-authored scenes. Hover a tile to identify it in the window
+**Shader gallery is now the primary executable.** It opens a five-by-five
+overview of 25 shader-authored scenes. Every tile samples its compiled recipe on a staggered looping timeline and runs the same GPU passes as the full view. Hover a tile to identify it in the window
 title; click to open, or use left/right to select. Space retriggers, G returns to
 the overview, A toggles autoplay, up/down changes heat, W/S changes the recipe
-power binding, R enables reduced motion, and Escape quits.
+power binding, R enables reduced motion, and Escape backs out to the overview (Escape there quits).
 
 The gallery uses SDL GPU/Vulkan, not SDL_Renderer geometry. Its HDR scene target
 feeds a second pass with localized UV distortion, RGB channel separation,
 multi-tap bright-region bloom, optional pixelation, vignette and tone mapping.
 It includes procedural shield lattices, plasma, velocity tunnels, portal
 membranes, dissolves, holographic loot, actual masked progress bars, animated
-numeric counters and a diagonal screen wipe. See [effect catalog](docs/effect-catalog.md).
+numeric counters and a diagonal screen wipe. Five additional showcases add comic slam, prism fracture, jackpot confetti, elastic badge and gravity burst. All twenty original scenes remain. See [effect catalog](docs/effect-catalog.md).
 
 For a runtime-only build, no Ruby, SDL or Manyfold is required:
 
@@ -73,10 +73,10 @@ nesting, colors, and budgets (64 tracks, eight parameters, 60 seconds at
 120 Hz). Groups and fragments do not require runtime traversal.
 
 Current primitives: scale, per-axis stretch, rotation (radians), rise, glow,
-shake, flash, color cycling, shockwave rings, seeded particle bursts. Shader-facing channels
+shake, flash, color cycling, shockwave rings, seeded particle bursts, tumbling shards, fluttering confetti and directional streaks. Shader-facing channels
 include normalized fill, opacity, trail extent, distortion, chromatic separation,
 dissolve threshold and numeric counters. Easing:
-linear, quadratic-in/out, cubic-in-out, and back-out.
+linear, quadratic-in/out, cubic-in-out, back-out, elastic-out and bounce-out.
 
 ```sh
 ruby -Ilib exe/fryer compile content/gallery.rb /tmp/recipes.hpp
@@ -121,12 +121,53 @@ flash. It is not a photosensitivity compliance claim.
 With Ruby installed, CTest checks authoring and the actual compiled recipe
 header even with the gallery disabled. Otherwise only C++ runtime tests run.
 
+## Stackable juice kit
+
+The gem now includes optional, reusable fragments. They compile to ordinary
+tracks; consumers do not need the gallery or its scene-specific shaders.
+Use them alongside your own recipes and fragments:
+
+```ruby
+Fryer.define do
+  kit :juice
+
+  recipe :heavy_reward do
+    param :power, default: 1, min: 0.5, max: 2
+    parallel do
+      use :fryer_elastic, from_scale: 0.25, ticks: 75
+      use :fryer_impact, color: "#ffb83d",
+          radius: bind(:power, scale: 240), strength: bind(:power, scale: 18), count: 55
+      use :fryer_confetti, at: 15, color: "#6affce", radius: 265, count: 80
+      use :fryer_fracture, at: 30, color: "#ffffff", radius: 185, count: 32
+      glow ticks: 90, from: 2, to: 0
+    end
+  end
+end
+```
+
+The kit also includes `fryer_gravity` (inward anticipation, collapse,
+then explosive rebound). Colors, radii, recoil strength, emitter counts,
+elastic scale and duration, composition timing and authored tracks remain
+customizable; the runtime resolves bound scalar endpoints per emission.
+The existing `Player` still handles overlapping recipe instances.
+
 ## Shader integration
 
 `include/fryer/shader.hpp` exposes the aligned, renderer-independent uniform
 contract for the authored frame channels. `shader_uniforms` maps effect age,
-viewport, tint, settings and sampled values to seven std140 vec4 fields.
-The shipped `shaders/fryer.glsl` contains reusable masks, distance functions,
+viewport, tint, settings and sampled values to eight std140 vec4 fields, including a source-texture region for isolated viewport post-processing.
+The reusable `effect.vert` / `effect.frag` pair draws actual sampled rings,
+sparks, tumbling shards, confetti, and streaks as instanced HDR quads.
+`pack_effect_batch(frame, first, aspect, batch, anchor)` generates a bounded,
+renderer-independent std140 block of up to 64 instances (ring and particle
+order preserved); iterate until `effect_count(frame)` is exhausted. Its
+720-pixel design coordinates are relative to the viewport center, including
+the optional anchor, so thumbnails and full-screen effects have the same
+proportions. Each effect batch is 3,088 bytes. Blend additively into the
+scene target before the post pass; the shader's vertex uniform is set 1,
+binding 0. No GPU buffer allocation is required per particle.
+
+The shipped `shaders/fryer.glsl` contains the original rotating shimmer star as `shimmerStar`, plus `comicImpact`, `prismFracture`, `jackpotCrown`, `elasticBadge`, and `gravityBurst`. These return HDR emissive contributions for game materials, parameterized by local coordinates, time, normalized phase, numeric value and tint. It also contains reusable masks, distance functions,
 domain-warped noise, palettes, numeric glyphs, energy outlines, and radial-wave
 UV displacement. `shaders/post.frag` consumes an arbitrary scene color texture.
 The gallery's `scene.frag` is showcase-specific and demonstrates composition
@@ -137,9 +178,7 @@ as an explicit dependency. The gem includes GLSL sources as authored assets.
 Games can reuse the GLSL functions and post pass, or write materials using the
 same uniform contract. No shader compiler is invoked by the runtime.
 
-The current GPU showcase plays one selected recipe at a time; the reusable
-C++ Player can still schedule overlapping instances, but GPU instancing,
-arbitrary entity textures and scene-wide effect composition are future work.
+The focused gallery demonstrates one recipe at a time; the grid concurrently previews all 25. The reusable C++ Player supports overlapping instances, and the batch adapter accepts their sampled frames and converted anchors. Arbitrary entity textures, automatic scene-wide effect composition, and full gameplay integration remain future work.
 
 ## Manyfold
 
@@ -171,7 +210,7 @@ No scaffolding command overwrites the authored implementations.
 ## Roadmap
 
 - Named palettes, typed gameplay-event adapters and non-scalar bindings.
-- Sprite trails, spring curves, sound and haptic cues.
+- Physical sprite trails, continuously integrable springs, sound and haptic cues.
 - Reactive text/layout systems, physical ribbon trails, hitstop requests,
   confetti, layered impact textures and real in-scene shader effects.
 - Multi-pass render graph, separable/downsampled bloom, history buffers,

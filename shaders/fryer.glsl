@@ -75,3 +75,101 @@ float numberMask(vec2 p,float value){
     }
     return result;
 }
+
+// Reusable procedural motifs. Return emissive material contribution, independent of the gallery.
+
+vec3 shimmerStar(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        vec2 q=rot(t*.7)*p;
+        c+=material(q,star(q,6.,.32),col,t,.8);
+        c+=palette(a/TAU+t*.12)*(neon(r-.46,.01)+neon(r-.59,.012)*step(.1,cos(a*16.)));
+        c+=vec3(.5,1,.7)*exp(-abs(p.x)*12.)*exp(-abs(p.y)*2.)*envelope;
+
+    return c;
+}
+
+vec3 comicImpact(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        vec2 q=rot(-.16)*p;
+        float spikes=.54+.10*cos(a*14.)+.045*cos(a*7.);
+        float d=r-spikes;
+        c+=vec3(.14,.045,.012)*mask(d-.045);
+        c+=col*mask(d)*(.7+.7*max(0.,cos(a*14.)))+vec3(1,.86,.43)*neon(d,.026)*2.;
+        c+=vec3(1,.91,.68)*numberMask(q*1.18,value)*2.8;
+        c+=col*neon(r-(.12+phase*1.3),.022)*envelope*2.;
+        c+=vec3(1,.9,.6)*pow(max(0.,cos(a*11.)),22.)*smoothstep(.33,.7,r)*exp(-r*1.3)*envelope;
+
+    return c;
+}
+
+vec3 prismFracture(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        vec2 q=p*9.;vec2 cell=floor(q);float nearD=100.;vec2 nearest=vec2(0);
+        for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+            vec2 id=cell+vec2(x,y);
+            vec2 center=id+vec2(hash21(id),hash21(id+9.));
+            float d=length(q-center);
+            if(d<nearD){nearD=d;nearest=center/9.;}
+        }
+        vec2 direction=normalize(nearest+vec2(.0001));
+        vec2 piece=p-direction*phase*phase*.32;
+        float hull=hex(piece,.52);
+        float seam=neon(nearD-.44,.042);
+        c+=palette(hash21(floor(nearest*9.))+.18)*mask(hull)*max(0.,1.-phase)*(.25+seam*1.9);
+        c+=col*neon(hull,.017)*(1.-phase)*2.;
+        c+=vec3(.9,1,1)*neon(r-phase*1.4,.022)*envelope*2.;
+
+    return c;
+}
+
+vec3 jackpotCrown(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        float crown=star(rot(.1)*p,5.,.52);
+        c+=col*mask(crown)*.55+vec3(1,.89,.39)*neon(crown,.022)*2.;
+        c+=vec3(1,.95,.62)*numberMask(p*1.15,value)*2.6;
+        for(int i=0;i<8;i++){
+            float k=float(i),theta=k*TAU/8.+t*.75;
+            vec2 q=rot(theta)*p-vec2(.63+.14*sin(t*4.+k),0.);
+            float coin=length(q*vec2(1.,1.5+.7*sin(t*8.+k)))-.085;
+            c+=vec3(1,.65,.13)*(mask(coin)*.65+neon(coin,.014)*1.4);
+        }
+
+    return c;
+}
+
+vec3 elasticBadge(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        vec2 q=p;
+        float d=boxSdf(q,vec2(.53,.30),.13);
+        c+=col*.25*mask(boxSdf(q+vec2(0,-.08),vec2(.54,.32),.13));
+        c+=col*mask(d)*(.28+.48*clamp(.4-q.y,0.,1.));
+        c+=col*neon(d,.016)*1.7+vec3(.9,1,.86)*neon(d+.035,.018)*.55;
+        float checkmark=min(segment(q,vec2(-.21,-.01),vec2(-.065,.14)),segment(q,vec2(-.065,.14),vec2(.23,-.15)));
+        c+=vec3(.88,1,.76)*(1.-smoothstep(.035,.055,checkmark))*2.;
+        c+=col*neon(length(q+vec2(0,.39))-.20,.016)*step(q.y,-.30);
+
+    return c;
+}
+
+vec3 gravityBurst(vec2 p,float t,float phase,float value,vec3 col){
+    float r=length(p),a=atan(p.y,p.x);
+    float envelope=sin(PI*clamp(phase,0.,1.));
+    vec3 c=vec3(0);
+        float implode=phase<.4?mix(.7,.07,phase/.4):mix(.07,1.15,(phase-.4)/.6);
+        float curl=sin(a*9.+log(max(r,.02))*7.-t*12.);
+        c+=palette(a/TAU+t*.18)*neon(r-implode,.036)*(1.8+curl*.7)*envelope;
+        c+=vec3(1,.7,1)*exp(-r*r*(24.+phase*100.))*envelope*3.;
+        c+=col*pow(max(0.,curl),10.)*exp(-abs(r-implode)*4.)*envelope;
+
+    return c;
+}

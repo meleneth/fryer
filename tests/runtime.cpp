@@ -92,6 +92,42 @@ int main() {
     check(invalid_view.control[2]==1 && invalid_view.control[3]==1);
     check(shader_uniforms(still,0,0,1,1,0,{0,0,0,255},{}).viewport[3]==0);
 
+    const std::array juicy_tracks{
+        Track{Kind::ring,0,100,16,240,Ease::out_quad,{255,100,20,255},0},
+        Track{Kind::shards,0,100,10,200,Ease::out_quad,{0,180,255,255},80},
+        Track{Kind::confetti,0,100,10,200,Ease::out_quad,{255,180,0,255},80},
+        Track{Kind::streaks,0,100,10,200,Ease::out_quad,{255,0,200,255},80}
+    };
+    const Recipe juicy{"juicy",juicy_tracks};
+    const auto juice=sample(juicy,40,123);
+    check(juice.ring_count==1 && juice.particle_count==240);
+    check(juice.particles[0].shape==ParticleShape::shard);
+    check(juice.particles[80].shape==ParticleShape::confetti);
+    check(juice.particles[160].shape==ParticleShape::streak);
+    check(juice.particles[160].aspect>=5);
+    check(juice.particles[80].offset.y!=sample(juicy,80,123).particles[80].offset.y);
+    check(sample(juicy,40,123).particles[0].rotation==juice.particles[0].rotation);
+    check(effect_count(juice)==241);
+    EffectBatch batch;
+    unsigned packed=0;
+    for(unsigned i=0;i<effect_count(juice);i+=gpu_batch_capacity) {
+        packed+=pack_effect_batch(juice,i,16.f/9.f,batch);
+        if(i==0) {
+            check(batch.instances[0].style[0]==0);
+            check(batch.instances[1].style[0]==static_cast<float>(ParticleShape::shard));
+            check(batch.instances[1].color[2]==1);
+        }
+    }
+    check(packed==effect_count(juice));
+    check(pack_effect_batch(juice,241,1,batch)==0);
+    check(pack_effect_batch(juice,0,1,batch,{42,-18})==64);
+    check(batch.instances[0].geometry[0]==42 && batch.instances[0].geometry[1]==-18);
+    check(effect_count(sample(juicy,40,123,{1,true}))==0);
+    check(effect_count(sample(juicy,100,123))==0);
+    check(ease(Ease::out_elastic,0)==0 && ease(Ease::out_elastic,1)==1);
+    check(ease(Ease::out_elastic,.15f)>1);
+    check(ease(Ease::out_bounce,0)==0 && ease(Ease::out_bounce,1)==1);
+
     Player player;
     check(player.emit(r,10,{100,200},42));
     check(player.emit(bound,15,{300,400},43,bindings));

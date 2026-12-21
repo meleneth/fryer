@@ -29,9 +29,13 @@ are described in Ruby; C++ evaluates them; GLSL renders the material.
 | Chromatic shockwave | Radial UV displacement and RGB-separated sampled scene |
 | Pixel dissolve | Tiled threshold mask, animated emissive edge, pixel sampling |
 | Vortex portal | Logarithmic spiral, turbulent membrane, radial swirl |
+| Comic slam | Anticipation, elastic recoil, high-contrast impact glyph, stacked streaks |
+| Prism shatter | Voronoi fracture mask, ballistic tumbling colored shards |
+| Jackpot confetti | Count-up, elastic crown, distinct timed confetti waves |
+| Elastic badge | Overshooting squash/stretch, thick checkmark badge, impact follow-through |
+| Gravity burst | Inward contracting ring, collapse, outward detonation and distortion |
 
-The overview is a procedural preview of all 20 material modes; selecting a tile
-plays its actual compiled recipe. The second pass operates on an HDR scene
+The overview plays all 25 actual compiled recipes with staggered start times, seeded repeat cycles, and clipped per-tile HDR and post passes. Selecting a tile plays the same timeline at full scale. The first twenty recipes are retained. The `juice` kit is independently importable into game recipes; all emitters and post-processing channels are renderer-independent runtime data. The second pass operates on an HDR scene
 texture, not just a renamed geometry glow. There is currently no texture history
 or screen-space physics. The bloom is a compact multi-tap filter, not a full
 downsample/upsample bloom pyramid.
@@ -45,7 +49,7 @@ downsample/upsample bloom pyramid.
   temporal afterimages, glitch displacement maps, outline passes, lens effects,
   depth-aware fog; composable passes with explicit resource dependencies.
 - **Geometry and texture integration:** Manyfold-cooked atlases, animated
-  sprite masks, ribbons with history, shader-driven GPU particles, mesh
+  sprite masks, ribbons with history, mesh
   dissolve, damage decals and trails respecting world-space transforms.
 - **UI and typography:** dynamic text shaping and layout, animated counters,
   fill masks, button interaction states, accessible focus and selection,

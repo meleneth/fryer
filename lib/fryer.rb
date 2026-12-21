@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Fryer
-  VERSION = "0.3.0"
-  KINDS = %i[scale shake flash cycle ring burst stretch_x stretch_y rotation rise glow fill opacity trail distortion chromatic dissolve counter].freeze
-  EASES = %i[linear out_quad out_back in_quad in_out_cubic].freeze
+  VERSION = "0.4.0"
+  KINDS = %i[scale shake flash cycle ring burst stretch_x stretch_y rotation rise glow fill opacity trail distortion chromatic dissolve counter shards confetti streaks].freeze
+  EASES = %i[linear out_quad out_back in_quad in_out_cubic out_elastic out_bounce].freeze
   MAX_TICKS = 120 * 60
   MAX_PARAMETERS = 8
   MAX_DEPTH = 16
@@ -31,6 +31,10 @@ module Fryer
     def initialize
       @recipes = []
       @fragments = {}
+    end
+
+    def kit(name)
+      Kits.install(self, name)
     end
 
     # Fragments are author-time composition, not runtime code.
@@ -101,8 +105,9 @@ module Fryer
         from, to = [from, to].map { |v| endpoint(v) }
         raise ArgumentError, "invalid ease" unless EASES.include?(ease)
         raise ArgumentError, "invalid color" unless color.is_a?(String) && /\A#[0-9a-fA-F]{6}\z/.match?(color)
-        count = kind == :burst ? 24 : 0 if count.nil?
-        unless count.is_a?(Integer) && (kind == :burst ? (1..256).cover?(count) : count.zero?)
+        emitter = %i[burst shards confetti streaks].include?(kind)
+        count = emitter ? 24 : 0 if count.nil?
+        unless count.is_a?(Integer) && (emitter ? (1..256).cover?(count) : count.zero?)
           raise ArgumentError, "invalid particle count"
         end
         raise ArgumentError, "recipe track budget exceeded" if tracks.size >= 64
@@ -180,3 +185,5 @@ module Fryer
     lines.join("\n")
   end
 end
+
+require_relative "fryer/kits"

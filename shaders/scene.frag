@@ -4,7 +4,7 @@
 layout(location=0) in vec2 uv;
 layout(location=0) out vec4 outColor;
 layout(set=3,binding=0,std140) uniform FryerUniforms {
-    vec4 viewport,pose,appearance,post,tint,control,motion;
+    vec4 viewport,pose,appearance,post,tint,control,motion,region;
 } u;
 vec3 scheme(int m){
     if(m==0||m==5||m==7||m==11||m==13)return vec3(1,.18,.29);
@@ -23,10 +23,7 @@ vec3 scene(vec2 p,int m,float t,float phase,float fill,float glow,float dissolve
         c+=col*(crack*(.3+envelope)+impact*2.)+vec3(1,.85,.5)*exp(-r*r*45.)*envelope*2.;
         c+=material(rot(t*.6)*p,hex(p,.17),col,t,1.);
     }else if(m==1){ // level up: layered luminous sigil and vertical energy
-        vec2 q=rot(t*.7)*p;
-        c+=material(q,star(q,6.,.32),col,t,.8);
-        c+=palette(a/TAU+t*.12)*(neon(r-.46,.01)+neon(r-.59,.012)*step(.1,cos(a*16.)));
-        c+=vec3(.5,1,.7)*exp(-abs(p.x)*12.)*exp(-abs(p.y)*2.)*envelope;
+        c+=shimmerStar(p,t,phase,value,col);
     }else if(m==2){ // pickup: faceted gem, animated iridescent caustics
         vec2 q=rot(t*2.)*p;float d=abs(q.x)*1.3+abs(q.y)-.32;
         c+=material(q,d,palette(q.y+t*.4),t,1.5);
@@ -111,32 +108,35 @@ vec3 scene(vec2 p,int m,float t,float phase,float fill,float glow,float dissolve
         c+=material(p,d,col,t,1.)*keep;
         c+=vec3(1,.5,.12)*exp(-abs(n-dissolve)*42.)*mask(d)*2.;
         c+=col*neon(d,.008)*(1.-dissolve);
-    }else{ // portal: logarithmic spirals, turbulent membrane, rotating runic ring
+    }else if(m==19){ // portal: logarithmic spirals, turbulent membrane, rotating runic ring
         float n=fbm(rot(t*.32)*p*6.);
         float spiral=pow(.5+.5*sin(7.*a+log(max(r,.015))*9.-t*5.+n*4.),3.);
         c+=palette(n+a/TAU+t*.12)*spiral*mask(r-.57)*(.3+glow*.35);
         c+=col*(neon(r-.57,.017)*2.+neon(r-.67,.008)*step(.15,cos(a*20.+t)));
         c+=vec3(.7,.5,1.)*exp(-r*6.)*envelope;
     }
+    else if(m==20){ // comic slam: compress, rebound, explosive graphic silhouette
+        c+=comicImpact(p,t,phase,value,col);
+    }else if(m==21){ // prism fracture: animated Voronoi pieces fly away from contact
+        c+=prismFracture(p,t,phase,value,col);
+    }else if(m==22){ // jackpot: expanding crown, gold coins and bouncing number
+        c+=jackpotCrown(p,t,phase,value,col);
+    }else if(m==23){ // elastic badge: thick layered body, tether and actual rebound
+        c+=elasticBadge(p,t,phase,value,col);
+    }else if(m==24){ // gravity burst: collapse inward then detonate into orbit fragments
+        c+=gravityBurst(p,t,phase,value,col);
+    }
     return c;
 }
 void main(){
     vec2 p=(uv-.5)*2.;p.x*=u.viewport.x/u.viewport.y;
     int mode=int(u.control.x+.5);
-    bool overview=u.control.w>.5;
     float t=u.viewport.z,phase=u.viewport.w,fill=u.appearance.y,glow=u.appearance.z,dissolve=u.post.z,trail=u.post.w,value=u.motion.w;
     if(u.control.z>.5||u.control.y==0.)phase=0.;
     vec3 col=u.tint.rgb;
-    if(overview){
-        vec2 cell=uv*vec2(5,4);vec2 id=floor(cell);
-        mode=int(id.x)+5*int(id.y);p=(fract(cell)-.5)*2.;p.x*=u.viewport.x/u.viewport.y*4./5.;
-        t=u.viewport.z;phase=.45;fill=.64;glow=1.1;dissolve=.36;trail=.7;value=mode==3?42.:420.;col=scheme(mode);
-        if(max(abs(fract(cell).x-.5),abs(fract(cell).y-.5))>.488){outColor=vec4(.025,.04,.064,1);return;}
-    }else{
-        p-=vec2(u.motion.x,u.motion.y-u.motion.z)*2./u.viewport.y;
-        p=rot(-u.pose.w)*p/max(vec2(.12),u.pose.x*u.pose.yz);
-    }
+    p-=vec2(u.motion.x,u.motion.y-u.motion.z)*2./720.;
+    p=rot(-u.pose.w)*p/max(vec2(.12),u.pose.x*u.pose.yz);
     vec3 c=scene(p,mode,t,phase,fill,glow,dissolve,trail,value,col);
-    if(!overview)c=mix(vec3(.006,.011,.024),c,u.appearance.x)+u.appearance.w*col*.20;
+    c=mix(vec3(.006,.011,.024),c,u.appearance.x)+u.appearance.w*col*.20;
     outColor=vec4(c,1);
 }

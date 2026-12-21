@@ -10,25 +10,30 @@
 
 namespace {
 using namespace fryer;
-constexpr std::array<Color,20> colors{{
+constexpr std::array<Color,25> colors{{
     {255,57,109,255},{112,255,218,255},{98,255,155,255},{255,183,65,255},
     {57,167,255,255},{255,91,91,255},{105,190,255,255},{255,66,86,255},
     {131,255,195,255},{180,155,255,255},{255,206,97,255},{255,98,103,255},
     {97,234,255,255},{255,105,64,255},{118,252,201,255},{190,103,255,255},
-    {94,255,236,255},{255,102,223,255},{255,183,100,255},{164,140,255,255}
+    {94,255,236,255},{255,102,223,255},{255,183,100,255},{164,140,255,255},
+    {255,93,32,255},{101,228,255,255},{255,197,68,255},{141,255,144,255},{196,87,255,255}
 }};
-constexpr std::array<std::string_view,20> ids{
+constexpr std::array<std::string_view,25> ids{
     "critical_hit","level_up","perfect_pickup","combo_overload","turbo_ignition","big_red_button",
     "shield_break","health_damage","experience_gain","cooldown_ready","rare_loot","floating_damage",
     "dash_afterimage","danger_telegraph","notification","screen_wipe","plasma_aura",
-    "chromatic_shockwave","pixel_dissolve","vortex_portal"
+    "chromatic_shockwave","pixel_dissolve","vortex_portal",
+    "comic_slam","prism_shatter","jackpot_confetti","elastic_badge","gravity_burst"
 };
+constexpr unsigned gallery_columns=5,gallery_rows=5;
+static_assert(ids.size()==gallery_columns*gallery_rows && colors.size()==ids.size());
 class Gpu {
 public:
     SDL_Window* window=nullptr;
     SDL_GPUDevice* device=nullptr;
     SDL_GPUGraphicsPipeline* scene=nullptr;
     SDL_GPUGraphicsPipeline* post=nullptr;
+    SDL_GPUGraphicsPipeline* effects=nullptr;
     SDL_GPUTexture* canvas=nullptr;
     SDL_GPUSampler* sampler=nullptr;
     Uint32 width=0,height=0;
@@ -41,6 +46,7 @@ public:
             if(sampler) SDL_ReleaseGPUSampler(device,sampler);
             if(scene) SDL_ReleaseGPUGraphicsPipeline(device,scene);
             if(post) SDL_ReleaseGPUGraphicsPipeline(device,post);
+            if(effects) SDL_ReleaseGPUGraphicsPipeline(device,effects);
             if(claimed) SDL_ReleaseWindowFromGPUDevice(device,window);
             SDL_DestroyGPUDevice(device);
         }
@@ -58,13 +64,23 @@ public:
         info.num_uniform_buffers=uniforms; info.num_samplers=samplers;
         return SDL_CreateGPUShader(device,&info);
     }
-    SDL_GPUGraphicsPipeline* pipeline(const char* frag,SDL_GPUTextureFormat format, Uint32 samplers) const {
-        auto* vs=shader("fullscreen.vert.spv",SDL_GPU_SHADERSTAGE_VERTEX,0,0);
-        auto* fs=shader(frag,SDL_GPU_SHADERSTAGE_FRAGMENT,1,samplers);
+    SDL_GPUGraphicsPipeline* pipeline(const char* frag,SDL_GPUTextureFormat format, Uint32 samplers,bool overlay=false) const {
+        auto* vs=shader(overlay?"effect.vert.spv":"fullscreen.vert.spv",SDL_GPU_SHADERSTAGE_VERTEX,overlay?1:0,0);
+        auto* fs=shader(frag,SDL_GPU_SHADERSTAGE_FRAGMENT,overlay?0:1,samplers);
         SDL_GPUGraphicsPipeline* result=nullptr;
         if(vs && fs) {
             SDL_GPUColorTargetDescription target{};
             target.format=format;
+            if(overlay) {
+                auto& blend=target.blend_state;
+                blend.enable_blend=true;
+                blend.src_color_blendfactor=SDL_GPU_BLENDFACTOR_ONE;
+                blend.dst_color_blendfactor=SDL_GPU_BLENDFACTOR_ONE;
+                blend.color_blend_op=SDL_GPU_BLENDOP_ADD;
+                blend.src_alpha_blendfactor=SDL_GPU_BLENDFACTOR_ZERO;
+                blend.dst_alpha_blendfactor=SDL_GPU_BLENDFACTOR_ONE;
+                blend.alpha_blend_op=SDL_GPU_BLENDOP_ADD;
+            }
             SDL_GPUGraphicsPipelineCreateInfo info{};
             info.vertex_shader=vs; info.fragment_shader=fs;
             info.primitive_type=SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
@@ -88,13 +104,14 @@ public:
         claimed=SDL_ClaimWindowForGPUDevice(device,window);
         if(!claimed) return false;
         scene=pipeline("scene.frag.spv",SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,0);
+        effects=pipeline("effect.frag.spv",SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT,0,true);
         post=pipeline("post.frag.spv",SDL_GetGPUSwapchainTextureFormat(device,window),1);
         SDL_GPUSamplerCreateInfo info{};
         info.min_filter=SDL_GPU_FILTER_LINEAR; info.mag_filter=SDL_GPU_FILTER_LINEAR;
         info.mipmap_mode=SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
         info.address_mode_u=info.address_mode_v=info.address_mode_w=SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
         sampler=SDL_CreateGPUSampler(device,&info);
-        return scene && post && sampler;
+        return scene && post && effects && sampler;
     }
     bool resize(Uint32 w,Uint32 h) {
         if(canvas && w==width && h==height) return true;
@@ -108,22 +125,39 @@ public:
         if(canvas) SDL_ReleaseGPUTexture(device,canvas);
         canvas=next; width=w; height=h; return true;
     }
-    void draw(SDL_GPUCommandBuffer* cmd,SDL_GPUTexture* target,SDL_GPUGraphicsPipeline* pipeline,
-              const ShaderUniforms& values,bool sampled) const {
-        SDL_GPUColorTargetInfo info{};
-        info.texture=target; info.clear_color={0,0,0,1};
-        info.load_op=SDL_GPU_LOADOP_CLEAR; info.store_op=SDL_GPU_STOREOP_STORE;
-        auto* pass=SDL_BeginGPURenderPass(cmd,&info,1,nullptr);
-        SDL_BindGPUGraphicsPipeline(pass,pipeline);
-        if(sampled) {
-            SDL_GPUTextureSamplerBinding binding{canvas,sampler};
-            SDL_BindGPUFragmentSamplers(pass,0,&binding,1);
-        }
+    void post_tile(SDL_GPUCommandBuffer* cmd,SDL_GPURenderPass* pass,ShaderUniforms values,SDL_Rect bounds) const {
+        if(bounds.w<=0 || bounds.h<=0) return;
+        const SDL_GPUViewport view{float(bounds.x),float(bounds.y),float(bounds.w),float(bounds.h),0,1};
+        SDL_SetGPUViewport(pass,&view);
+        SDL_SetGPUScissor(pass,&bounds);
+        values.region={float(bounds.x)/width,float(bounds.y)/height,float(bounds.w)/width,float(bounds.h)/height};
+        SDL_BindGPUGraphicsPipeline(pass,post);
+        SDL_GPUTextureSamplerBinding binding{canvas,sampler};
+        SDL_BindGPUFragmentSamplers(pass,0,&binding,1);
         SDL_PushGPUFragmentUniformData(cmd,0,&values,sizeof(values));
         SDL_DrawGPUPrimitives(pass,3,1,0,0);
-        SDL_EndGPURenderPass(pass);
     }
-    bool frame(const Frame& state,Tick age,Tick length,unsigned selected,Settings settings,bool overview) {
+    void tile(SDL_GPUCommandBuffer* cmd,SDL_GPURenderPass* pass,const Frame& state,
+              Tick age,Tick length,unsigned selected,Settings settings,SDL_Rect bounds) const {
+        if(bounds.w<=0 || bounds.h<=0) return;
+        const SDL_GPUViewport view{float(bounds.x),float(bounds.y),float(bounds.w),float(bounds.h),0,1};
+        SDL_SetGPUViewport(pass,&view);
+        SDL_SetGPUScissor(pass,&bounds);
+        const auto values=shader_uniforms(state,age,length,unsigned(bounds.w),unsigned(bounds.h),
+                                         selected,colors[selected],settings,false);
+        SDL_BindGPUGraphicsPipeline(pass,scene);
+        SDL_PushGPUFragmentUniformData(cmd,0,&values,sizeof(values));
+        SDL_DrawGPUPrimitives(pass,3,1,0,0);
+        SDL_BindGPUGraphicsPipeline(pass,effects);
+        EffectBatch batch;
+        for(unsigned i=0;i<effect_count(state);i+=gpu_batch_capacity) {
+            const auto count=pack_effect_batch(state,i,float(bounds.w)/float(bounds.h),batch);
+            SDL_PushGPUVertexUniformData(cmd,0,&batch,sizeof(batch));
+            SDL_DrawGPUPrimitives(pass,6,count,0,0);
+        }
+    }
+    bool frame(const Frame& state,Tick age,Tick length,unsigned selected,Settings settings,
+               bool overview,Tick clock,float power) {
         auto* cmd=SDL_AcquireGPUCommandBuffer(device);
         if(!cmd) return false;
         SDL_GPUTexture* output=nullptr;
@@ -133,9 +167,43 @@ public:
         }
         if(!output) return SDL_SubmitGPUCommandBuffer(cmd);
         if(!resize(w,h)) { SDL_SubmitGPUCommandBuffer(cmd); return false; }
-        const auto values=shader_uniforms(state,age,length,w,h,selected,colors[selected],settings,overview);
-        draw(cmd,canvas,scene,values,false);
-        draw(cmd,output,post,values,true);
+        SDL_GPUColorTargetInfo info{};
+        info.texture=canvas;info.clear_color={.025f,.04f,.064f,1};
+        info.load_op=SDL_GPU_LOADOP_CLEAR;info.store_op=SDL_GPU_STOREOP_STORE;
+        auto* pass=SDL_BeginGPURenderPass(cmd,&info,1,nullptr);
+        std::array<ShaderUniforms,ids.size()> post_values{};
+        std::array<SDL_Rect,ids.size()> post_bounds{};
+        if(overview) {
+            constexpr unsigned columns=gallery_columns,rows=gallery_rows;
+            for(unsigned i=0;i<ids.size();++i) {
+                const auto recipe=generated::recipes[i];
+                const auto total=duration(recipe);
+                const auto elapsed=clock+i*17;
+                const auto period=total+45;
+                const auto local=elapsed%period;
+                Bindings bindings;bindings.set(recipe,"power",power);
+                const auto preview=sample(recipe,local,static_cast<std::uint32_t>(elapsed/period+i*41),settings,bindings);
+                const unsigned col=i%columns,row=i/columns;
+                const int x=static_cast<int>(col*w/columns),y=static_cast<int>(row*h/rows);
+                const int right=static_cast<int>((col+1)*w/columns),bottom=static_cast<int>((row+1)*h/rows);
+                auto bounds=SDL_Rect{x+2,y+2,right-x-4,bottom-y-4};
+                tile(cmd,pass,preview,local,total,i,settings,bounds);
+                post_bounds[i]=bounds;
+                post_values[i]=shader_uniforms(preview,local,total,unsigned(std::max(1,bounds.w)),unsigned(std::max(1,bounds.h)),i,colors[i],settings);
+            }
+        } else {
+            tile(cmd,pass,state,age,length,selected,settings,{0,0,static_cast<int>(w),static_cast<int>(h)});
+        }
+        SDL_EndGPURenderPass(pass);
+        info.texture=output;
+        pass=SDL_BeginGPURenderPass(cmd,&info,1,nullptr);
+        if(overview) {
+            for(unsigned i=0;i<ids.size();++i) post_tile(cmd,pass,post_values[i],post_bounds[i]);
+        } else {
+            post_tile(cmd,pass,shader_uniforms(state,age,length,w,h,selected,colors[selected],settings),
+                      {0,0,static_cast<int>(w),static_cast<int>(h)});
+        }
+        SDL_EndGPURenderPass(pass);
         return SDL_SubmitGPUCommandBuffer(cmd);
     }
 };
@@ -160,15 +228,15 @@ int main() {
         std::string value="Fryer / "+std::to_string(selected+1)+"/"+std::to_string(ids.size())+" "+std::string(ids[selected])+
             " | Heat "+std::to_string(settings.heat).substr(0,4)+" Power "+std::to_string(power).substr(0,4)+
             (overview?" | Click a tile":" | G: overview")+
-            (settings.reduced_motion?" | Reduced motion":"")+" | Arrows: select / Space: replay / A: auto / R: motion / W,S: power";
+            (settings.reduced_motion?" | Reduced motion":"")+" | Arrows: select / Space: replay / A: auto replay / Esc: back / R: motion / W,S: power";
         SDL_SetWindowTitle(gpu.window,value.c_str());
     };
     auto trigger=[&] {began=now();++seed;};
     auto tile=[&](float xpos,float ypos) {
         int w=1,h=1;SDL_GetWindowSize(gpu.window,&w,&h);
-        unsigned x=static_cast<unsigned>(std::clamp(xpos/std::max(1,w)*5.f,0.f,4.999f));
-        unsigned y=static_cast<unsigned>(std::clamp(ypos/std::max(1,h)*4.f,0.f,3.999f));
-        return y*5+x;
+        unsigned x=static_cast<unsigned>(std::clamp(xpos/std::max(1,w)*gallery_columns,0.f,float(gallery_columns)-.001f));
+        unsigned y=static_cast<unsigned>(std::clamp(ypos/std::max(1,h)*gallery_rows,0.f,float(gallery_rows)-.001f));
+        return y*gallery_columns+x;
     };
     title();
     while(running) {
@@ -187,7 +255,7 @@ int main() {
             }
             if(e.type==SDL_EVENT_KEY_DOWN && !e.key.repeat) {
                 switch(e.key.key) {
-                case SDLK_ESCAPE: running=false; break;
+                case SDLK_ESCAPE: if(overview) running=false; else {overview=true;trigger();} break;
                 case SDLK_LEFT: selected=(selected+ids.size()-1)%ids.size();overview=false;trigger();break;
                 case SDLK_RIGHT: selected=(selected+1)%ids.size();overview=false;trigger();break;
                 case SDLK_SPACE: overview=false;trigger();break;
@@ -209,8 +277,7 @@ int main() {
         if(autoplay && !overview && age>length+30) {trigger();age=0;}
         Bindings bindings; bindings.set(recipe,"power",power);
         auto state=sample(recipe,age,seed,settings,bindings);
-        if(overview) age=now()%1200;
-        if(!gpu.frame(state,age,overview?1200:length,selected,settings,overview)) {
+        if(!gpu.frame(state,age,length,selected,settings,overview,now(),power)) {
             std::cerr<<"GPU frame: "<<SDL_GetError()<<'\n';return 1;
         }
     }

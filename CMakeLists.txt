@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(fryer VERSION 0.3.0 LANGUAGES CXX)
+project(fryer VERSION 0.4.0 LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 option(FRYER_BUILD_GALLERY "Build the Vulkan shader gallery" ON)
@@ -32,7 +32,7 @@ if(Ruby_FOUND)
         COMMAND "${Ruby_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/lib"
             "${CMAKE_CURRENT_SOURCE_DIR}/exe/fryer" compile
             "${CMAKE_CURRENT_SOURCE_DIR}/content/gallery.rb" "${generated}"
-        DEPENDS lib/fryer.rb exe/fryer content/gallery.rb
+        DEPENDS lib/fryer.rb lib/fryer/kits.rb exe/fryer content/gallery.rb
         VERBATIM)
     add_custom_target(fryer_generate_recipes DEPENDS "${generated}")
     if(BUILD_TESTING)
@@ -57,7 +57,7 @@ if(FRYER_BUILD_GALLERY)
         message(FATAL_ERROR "Shader gallery requires glslc or glslangValidator (Debian: glslc or glslang-tools)")
     endif()
     set(shader_dir "${CMAKE_CURRENT_BINARY_DIR}/shaders")
-    foreach(shader fullscreen.vert scene.frag post.frag)
+    foreach(shader fullscreen.vert scene.frag post.frag effect.vert effect.frag)
         set(source "${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}")
         set(output "${shader_dir}/${shader}.spv")
         if(FRYER_GLSLC)

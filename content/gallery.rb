@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 Fryer.define do
+  kit :juice
   fragment :fireworks do |color:, radius:, count:|
     parallel do
       ring ticks: 64, from: 18, to: radius, ease: :out_quad, color: color
@@ -256,4 +257,64 @@ Fryer.define do
       use :fireworks, color: "#a48cff", radius: 155, count: 84
     end
   end
+  # These are compositions of the reusable juice kit, not gallery-only logic.
+  recipe :comic_slam do
+    param :power, default: 1, min: 0.5, max: 2
+    sequence do
+      parallel do
+        scale ticks: 14, from: 0.65, to: 1.4, ease: :in_quad
+        stretch_x ticks: 14, from: 1.3, to: 0.75
+        stretch_y ticks: 14, from: 0.6, to: 1.4
+      end
+      parallel do
+        use :fryer_impact, color: "#ff6c24", radius: bind(:power, scale: 235), strength: bind(:power, scale: 26), count: 62
+        use :fryer_impact, at: 8, color: "#fff1a0", radius: 170, strength: 9, count: 44
+        scale ticks: 60, from: 1.75, to: 1, ease: :out_elastic
+        stretch_y ticks: 60, from: 0.63, to: 1, ease: :out_elastic
+        counter ticks: 90, from: 99, to: 999, ease: :out_bounce
+      end
+    end
+  end
+
+  recipe :prism_shatter do
+    param :power, default: 1, min: 0.5, max: 2
+    parallel do
+      use :fryer_fracture, color: "#65e4ff", radius: bind(:power, scale: 260), count: 75
+      use :fryer_fracture, at: 12, color: "#bc84ff", radius: 190, count: 60
+      use :fryer_impact, color: "#e8ffff", radius: 215, strength: 16, count: 32
+      scale ticks: 62, from: 1.2, to: 1, ease: :out_bounce
+      dissolve ticks: 130, from: 0, to: 1, ease: :out_quad
+    end
+  end
+
+  recipe :jackpot_confetti do
+    param :power, default: 1, min: 0.5, max: 2
+    parallel do
+      use :fryer_elastic, from_scale: 0.25, ticks: 75
+      use :fryer_confetti, color: "#ffc544", radius: bind(:power, scale: 245), count: 70
+      use :fryer_confetti, at: 16, color: "#ff4db3", radius: 290, count: 65
+      use :fryer_confetti, at: 32, color: "#60ffc0", radius: 240, count: 64
+      counter ticks: 185, from: 5, to: 9999, ease: :out_quad
+    end
+  end
+
+  recipe :elastic_badge do
+    sequence do
+      use :fryer_elastic, from_scale: 0.15, ticks: 80
+      parallel do
+        use :fryer_impact, color: "#aaff9f", radius: 180, strength: 5, count: 38
+        scale ticks: 50, from: 1.2, to: 1, ease: :out_bounce
+      end
+    end
+  end
+
+  recipe :gravity_burst do
+    param :power, default: 1, min: 0.5, max: 2
+    parallel do
+      use :fryer_gravity, color: "#c457ff", radius: bind(:power, scale: 245), strength: bind(:power, scale: 20), count: 72
+      use :fryer_fracture, at: 55, color: "#8df5ff", radius: 210, count: 44
+      cycle ticks: 148, from: 0.7, to: 1.3
+    end
+  end
+
 end

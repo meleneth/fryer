@@ -1,5 +1,35 @@
 #include "fryer/shader.hpp"
 namespace fryer {
+unsigned effect_count(const Frame& frame) {
+    return std::min(frame.ring_count,static_cast<unsigned>(frame.rings.size()))+
+           std::min(frame.particle_count,static_cast<unsigned>(frame.particles.size()));
+}
+unsigned pack_effect_batch(const Frame& frame,unsigned first,float aspect,EffectBatch& batch,Point anchor) {
+    batch={};
+    batch.viewport={std::isfinite(aspect)?std::max(.01f,aspect):1.f,720,0,0};
+    const auto rings=std::min(frame.ring_count,static_cast<unsigned>(frame.rings.size()));
+    const auto color=[](Color c,float a) {
+        return std::array<float,4>{c.r/255.f,c.g/255.f,c.b/255.f,a*c.a/255.f};
+    };
+    unsigned count=0;
+    const float x=anchor.x+frame.shake.x,y=anchor.y+frame.shake.y-frame.rise;
+    for(unsigned i=first;i<effect_count(frame) && count<gpu_batch_capacity;++i,++count) {
+        auto& out=batch.instances[count];
+        if(i<rings) {
+            const auto& ring=frame.rings[i];
+            const float extent=std::max(1.f,ring.radius+20);
+            out.geometry={x,y,extent,0};
+            out.color=color(ring.color,ring.alpha);
+            out.style={0,1,ring.radius/extent,0};
+        } else {
+            const auto& particle=frame.particles[i-rings];
+            out.geometry={x+particle.offset.x,y+particle.offset.y,particle.size,particle.rotation};
+            out.color=color(particle.color,particle.alpha);
+            out.style={static_cast<float>(particle.shape),particle.aspect,0,0};
+        }
+    }
+    return count;
+}
 ShaderUniforms shader_uniforms(const Frame& f, Tick age, Tick length, unsigned width, unsigned height,
                                unsigned scene, Color base, Settings settings, bool overview) {
     auto tint=f.tinted?f.tint:base;

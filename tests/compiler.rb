@@ -10,7 +10,7 @@ rescue ArgumentError
 end
 path = File.expand_path("../content/gallery.rb", __dir__)
 recipes = eval(File.read(path), TOPLEVEL_BINDING, path)
-check recipes.size == 20
+check recipes.size == 25
 check Fryer.compile(recipes) == Fryer.compile(recipes)
 check Fryer.compile(recipes).include?("tracks_critical_hit")
 fixture = Fryer.define do
@@ -44,4 +44,20 @@ rejects { Fryer.define { recipe(:bad) { param :p, default: 2, min: 0, max: 1 } }
 rejects { Fryer.define { recipe(:bad) { sequence { wait 7200; scale ticks: 1, from: 1, to: 2 } } } }
 rejects { Fryer.define { fragment(:loop) { use :loop }; recipe(:bad) { use :loop } } }
 rejects { Fryer.define { recipe(:bad) { param :p, default: 1, min: 0, max: 2; scale ticks: 1, from: bind(:p, scale: 10000), to: 1 } } }
+kit_fixture = Fryer.define do
+  kit :juice
+  recipe :personalized do
+    param :force, default: 1, min: 0.5, max: 2
+    parallel do
+      use :fryer_elastic, from_scale: 0.5, ticks: 70
+      use :fryer_impact, color: "#ff0099", radius: bind(:force, scale: 180), strength: 9
+      use :fryer_confetti, at: 20, color: "#00ffff", radius: 260, count: 35
+    end
+  end
+end
+check kit_fixture.first.tracks.any? { |t| t.kind == :streaks }
+check kit_fixture.first.tracks.any? { |t| t.kind == :confetti && t.start == 20 && t.count == 35 }
+check kit_fixture.first.tracks.any? { |t| t.ease == :out_elastic }
+rejects { Fryer.define { kit :missing } }
+rejects { Fryer.define { recipe(:bad) { confetti ticks: 5, from: 0, to: 100, count: 257 } } }
 puts "Fryer compiler: all checks passed"

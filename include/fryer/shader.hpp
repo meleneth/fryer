@@ -12,8 +12,25 @@ struct alignas(16) ShaderUniforms {
     std::array<float,4> color{};    // linear-ish authored RGB and alpha
     std::array<float,4> control{};  // scene index, heat, reduced motion, overview
     std::array<float,4> motion{};   // shake x/y in pixels, rise in pixels, numeric counter
+    std::array<float,4> region{0,0,1,1}; // normalized source texture rectangle for isolated post effects
 };
-static_assert(sizeof(ShaderUniforms)==112);
+// Bounded, renderer-independent instance payload. Geometry is in reference
+// pixels (720-pixel-high design canvas), with +y down, angle in radians.
+inline constexpr unsigned gpu_batch_capacity=64;
+struct alignas(16) EffectQuad {
+    std::array<float,4> geometry{}; // center x/y, half-size, rotation
+    std::array<float,4> color{};    // linear-ish RGB, alpha
+    std::array<float,4> style{};    // shape (0 ring), aspect, ring radius/half-size, reserved
+};
+struct alignas(16) EffectBatch {
+    std::array<float,4> viewport{}; // aspect, reference height, reserved
+    std::array<EffectQuad,gpu_batch_capacity> instances{};
+};
+static_assert(sizeof(EffectQuad)==48);
+static_assert(sizeof(EffectBatch)==3088);
+unsigned effect_count(const Frame& frame);
+unsigned pack_effect_batch(const Frame& frame,unsigned first,float aspect,EffectBatch& batch,Point anchor={});
+static_assert(sizeof(ShaderUniforms)==128);
 static_assert(alignof(ShaderUniforms)==16);
 static_assert(offsetof(ShaderUniforms,post)==48);
 ShaderUniforms shader_uniforms(const Frame& frame, Tick age, Tick length, unsigned width, unsigned height,

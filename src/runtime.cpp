@@ -21,6 +21,16 @@ float ease(Ease curve, float p) {
     case Ease::out_quad: return 1-(1-p)*(1-p);
     case Ease::in_quad: return p*p;
     case Ease::in_out_cubic: return p<0.5f?4*p*p*p:1-std::pow(-2*p+2,3.f)/2;
+    case Ease::out_elastic:
+        if (p==0 || p==1) return p;
+        return std::pow(2.f,-10*p)*std::sin((p*10-.75f)*2*std::numbers::pi_v<float>/3)+1;
+    case Ease::out_bounce: {
+        constexpr float n=7.5625f,d=2.75f;
+        if(p<1/d) return n*p*p;
+        if(p<2/d) { p-=1.5f/d;return n*p*p+.75f; }
+        if(p<2.5f/d) { p-=2.25f/d;return n*p*p+.9375f; }
+        p-=2.625f/d;return n*p*p+.984375f;
+    }
     case Ease::out_back: { float q=p-1; return 1+2.70158f*q*q*q+1.70158f*q*q; }
     }
     return p;
@@ -86,12 +96,33 @@ Frame sample(Recipe recipe, Tick age, std::uint32_t seed, Settings settings, con
             if (motion>0 && f.ring_count<f.rings.size()) f.rings[f.ring_count++]={std::max(0.f,v*motion),1-p,t.color};
             break;
         case Kind::burst:
+        case Kind::shards:
+        case Kind::confetti:
+        case Kind::streaks:
             if (motion==0) break;
             for(unsigned i=0;i<t.count && f.particle_count<f.particles.size();++i) {
-                auto k=mix(key^i);
-                float a=unit(k)*2*std::numbers::pi_v<float>;
-                float distance=v*motion*(0.35f+0.65f*unit(k^0x932u));
-                f.particles[f.particle_count++]={{std::cos(a)*distance,std::sin(a)*distance},2+5*unit(k^0x52u),1-p,t.color};
+                const auto k=mix(key^i);
+                const float a=unit(k)*2*std::numbers::pi_v<float>;
+                const float distance=v*motion*(0.35f+0.65f*unit(k^0x932u));
+                const float spin=(unit(k^0x453u)*2-1)*p*10;
+                Point offset{std::cos(a)*distance,std::sin(a)*distance};
+                float size=(3+7*unit(k^0x52u))*std::lerp(1.f,.4f,p);
+                float alpha=1-p*p;
+                float angle=a,aspect=2.5f;
+                auto shape=ParticleShape::spark;
+                if(t.kind==Kind::shards) {
+                    shape=ParticleShape::shard;size*=2.2f;aspect=1.5f;angle+=spin;
+                    offset.y+=p*p*80*motion;
+                } else if(t.kind==Kind::confetti) {
+                    shape=ParticleShape::confetti;
+                    offset.y=offset.y*.65f-p*120*motion+p*p*220*motion;
+                    angle+=spin;aspect=std::lerp(.2f,1.8f,std::abs(std::sin(spin+a)));
+                    size*=1.9f;
+                } else if(t.kind==Kind::streaks) {
+                    shape=ParticleShape::streak;size*=2;aspect=5+5*unit(k^0x823u);
+                    alpha*=1-p;
+                }
+                f.particles[f.particle_count++]={offset,size,alpha,t.color,angle,aspect,shape};
             }
             break;
         }
