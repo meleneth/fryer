@@ -75,6 +75,13 @@ Frame sample(Recipe recipe, Tick age, std::uint32_t seed, Settings settings, con
         case Kind::rotation: f.rotation += v*motion; break;
         case Kind::rise: f.rise += v*motion; break;
         case Kind::glow: f.glow=std::max(f.glow,std::clamp(v*heat,0.f,2.f)); break;
+        case Kind::counter: f.value=std::clamp(v,0.f,9999.f); f.value_set=true; break;
+        case Kind::fill: f.fill=std::clamp(v,0.f,1.f); f.fill_set=true; break;
+        case Kind::opacity: f.opacity *= std::clamp(v,0.f,1.f); break;
+        case Kind::trail: f.trail=std::max(f.trail,std::clamp(v*motion,0.f,320.f)); break;
+        case Kind::distortion: f.distortion=std::max(f.distortion,std::clamp(v*motion,0.f,1.f)); break;
+        case Kind::chromatic: f.chromatic=std::max(f.chromatic,std::clamp(v*motion,0.f,1.f)); break;
+        case Kind::dissolve: f.dissolve=std::max(f.dissolve,std::clamp(v*motion,0.f,1.f)); break;
         case Kind::ring:
             if (motion>0 && f.ring_count<f.rings.size()) f.rings[f.ring_count++]={std::max(0.f,v*motion),1-p,t.color};
             break;

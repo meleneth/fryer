@@ -1,5 +1,6 @@
 #include "fryer/runtime.hpp"
 #include "fryer/player.hpp"
+#include "fryer/shader.hpp"
 #include <iostream>
 #include <cstdlib>
 #include <limits>
@@ -59,6 +60,37 @@ int main() {
     check(f.scale==1 && f.stretch_x==1 && f.stretch_y==1 && f.rotation==0 && f.rise==0 && !f.tinted);
     check(f.flash==0.25f);
     check(sample(bound,0,5,{0,false},bindings).glow==0);
+
+    const std::array shader_tracks{
+        Track{Kind::fill,0,20,0,1,Ease::linear,{},0},
+        Track{Kind::opacity,0,20,1,0,Ease::linear,{},0},
+        Track{Kind::trail,0,20,400,0,Ease::linear,{},0},
+        Track{Kind::distortion,0,20,1,0,Ease::linear,{},0},
+        Track{Kind::chromatic,0,20,2,0,Ease::linear,{},0},
+        Track{Kind::dissolve,0,20,0,1,Ease::linear,{},0},
+        Track{Kind::counter,0,20,0,840,Ease::linear,{},0}
+    };
+    Recipe shader_recipe{"shader",shader_tracks};
+    auto material=sample(shader_recipe,10,1);
+    check(material.fill_set && material.fill==.5f && material.opacity==.5f);
+    check(material.value_set && material.value==420);
+    check(material.trail==200 && material.distortion==.5f && material.chromatic==1 && material.dissolve==.5f);
+    auto still=sample(shader_recipe,10,1,{1,true});
+    check(still.trail==0 && still.distortion==0 && still.chromatic==0 && still.dissolve==0);
+    check(still.fill==.5f && still.opacity==.5f);
+    auto initial=sample(shader_recipe,0,1);
+    check(initial.trail==320 && initial.chromatic==1);
+    auto uniforms=shader_uniforms(material,10,20,1280,720,17,{255,128,0,255},{1,false});
+    check(uniforms.viewport[0]==1280 && uniforms.viewport[1]==720 && uniforms.viewport[3]==.5f);
+    check(uniforms.appearance[0]==.5f && uniforms.appearance[1]==.5f);
+    check(uniforms.post[0]==.5f && uniforms.post[3]==200.f/320.f);
+    check(uniforms.motion[3]==420);
+    check(uniforms.control[0]==17 && uniforms.color[0]==1 && uniforms.color[2]==0);
+    auto invalid_view=shader_uniforms(still,100,20,0,0,18,{0,0,0,255},{2,true},true);
+    check(invalid_view.viewport[0]==1 && invalid_view.viewport[1]==1 &&
+          invalid_view.viewport[2]==0 && invalid_view.viewport[3]==1);
+    check(invalid_view.control[2]==1 && invalid_view.control[3]==1);
+    check(shader_uniforms(still,0,0,1,1,0,{0,0,0,255},{}).viewport[3]==0);
 
     Player player;
     check(player.emit(r,10,{100,200},42));

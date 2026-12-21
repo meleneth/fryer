@@ -10,7 +10,7 @@ namespace fryer {
 using Tick = std::uint64_t;
 inline constexpr unsigned tick_hz = 120;
 inline constexpr unsigned max_parameters = 8;
-enum class Kind { scale, shake, flash, cycle, ring, burst, stretch_x, stretch_y, rotation, rise, glow };
+enum class Kind { scale, shake, flash, cycle, ring, burst, stretch_x, stretch_y, rotation, rise, glow, fill, opacity, trail, distortion, chromatic, dissolve, counter };
 enum class Ease { linear, out_quad, out_back, in_quad, in_out_cubic };
 struct Color { unsigned char r, g, b, a; };
 struct Scalar {
@@ -50,6 +50,9 @@ struct Ring { float radius, alpha; Color color; };
 struct Particle { Point offset; float size, alpha; Color color; };
 struct Frame {
     float scale = 1, flash = 0, stretch_x = 1, stretch_y = 1, rotation = 0, rise = 0, glow = 0;
+    float fill = 1, opacity = 1, trail = 0, distortion = 0, chromatic = 0, dissolve = 0;
+    float value = 0;
+    bool fill_set = false, value_set = false;
     Point shake{};
     Color tint{255,255,255,255};
     bool tinted = false;

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Fryer
-  VERSION = "0.2.0"
-  KINDS = %i[scale shake flash cycle ring burst stretch_x stretch_y rotation rise glow].freeze
+  VERSION = "0.3.0"
+  KINDS = %i[scale shake flash cycle ring burst stretch_x stretch_y rotation rise glow fill opacity trail distortion chromatic dissolve counter].freeze
   EASES = %i[linear out_quad out_back in_quad in_out_cubic].freeze
   MAX_TICKS = 120 * 60
   MAX_PARAMETERS = 8

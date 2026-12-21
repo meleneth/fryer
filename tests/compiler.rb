@@ -10,7 +10,7 @@ rescue ArgumentError
 end
 path = File.expand_path("../content/gallery.rb", __dir__)
 recipes = eval(File.read(path), TOPLEVEL_BINDING, path)
-check recipes.size == 6
+check recipes.size == 20
 check Fryer.compile(recipes) == Fryer.compile(recipes)
 check Fryer.compile(recipes).include?("tracks_critical_hit")
 fixture = Fryer.define do

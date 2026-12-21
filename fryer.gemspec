@@ -5,7 +5,7 @@ Gem::Specification.new do |s|
   s.version = Fryer::VERSION
   s.summary = "Compile game-feel recipes into C++20 data"
   s.authors = ["Fryer contributors"]
-  s.files = Dir["lib/**/*.rb", "exe/fryer", "README.md"]
+  s.files = Dir["lib/**/*.rb", "exe/fryer", "README.md", "shaders/**/*"]
   s.bindir = "exe"
   s.executables = ["fryer"]
   s.required_ruby_version = ">= 3.3"
