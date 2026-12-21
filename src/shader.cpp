@@ -30,6 +30,15 @@ unsigned pack_effect_batch(const Frame& frame,unsigned first,float aspect,Effect
     }
     return count;
 }
+void shader_label(ShaderUniforms& u,std::string_view name,bool emphasized,bool bottom) {
+    u.label={};
+    const auto n=std::min(name.size(),std::size_t{32});
+    for(std::size_t i=0;i<n;++i) {
+        const auto c=static_cast<unsigned char>(name[i]);
+        u.label[i/4]|=static_cast<std::uint32_t>(c)<<(8*(i%4));
+    }
+    u.label_style={static_cast<float>(n),emphasized?1.f:0.f,bottom?1.f:0.f,0};
+}
 ShaderUniforms shader_uniforms(const Frame& f, Tick age, Tick length, unsigned width, unsigned height,
                                unsigned scene, Color base, Settings settings, bool overview) {
     auto tint=f.tinted?f.tint:base;

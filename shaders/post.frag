@@ -6,12 +6,41 @@ layout(location=0) out vec4 outColor;
 layout(set=2,binding=0) uniform sampler2D sceneTexture;
 layout(set=3,binding=0,std140) uniform FryerUniforms {
     vec4 viewport,pose,appearance,post,tint,control,motion,region;
+    uvec4 label[2];
+    vec4 labelStyle;
 } u;
 vec3 sampleRegion(vec2 q) {
     vec2 edge=.5/u.viewport.xy;
     return texture(sceneTexture,u.region.xy+clamp(q,edge,1.-edge)*u.region.zw).rgb;
 }
 vec3 bright(vec2 q){return max(sampleRegion(q)-vec3(.48),0.);}
+uint glyphBits(uint ch){
+    const uint letters[26]=uint[26](23535u,27566u,31015u,27502u,31143u,18855u,31591u,23533u,29847u,31305u,23469u,31012u,23549u,24573u,31599u,18927u,16239u,23471u,29607u,9367u,31597u,11117u,24429u,23213u,9389u,30863u);
+    if(ch>=97u && ch<=122u)ch-=32u;
+    if(ch>=65u && ch<=90u)return letters[ch-65u];
+    if(ch==95u)return 7u<<12u;
+    return 0u;
+}
+vec3 named(vec3 c){
+    float count=u.labelStyle.x;
+    if(count<1.)return c;
+    vec2 p=uv*u.viewport.xy;
+    float cell=max(1.,floor(min(u.viewport.y*.035,(u.viewport.x-12.)/(count*4.))));
+    cell=min(cell,5.);
+    vec2 origin=vec2(6.,u.labelStyle.z>.5?u.viewport.y-5.*cell-8.:8.);
+    vec2 q=(p-origin)/cell;
+    if(q.x>=-1. && q.x<count*4.+1. && q.y>=-1. && q.y<6.)
+        c=mix(c,vec3(.013,.023,.037),.88);
+    if(q.x>=0. && q.x<count*4. && q.y>=0. && q.y<5.){
+        uint index=uint(q.x/4.);
+        uint word=u.label[index/16u][(index%16u)/4u];
+        uint ch=(word>>(8u*(index%4u)))&255u;
+        uint col=uint(mod(q.x,4.)),row=uint(q.y);
+        if(col<3u && (glyphBits(ch)&(1u<<(row*3u+2u-col)))!=0u)
+            c=mix(vec3(.56,.73,.84),vec3(.96,1.,1.),u.labelStyle.y);
+    }
+    return c;
+}
 void main(){
     if(u.control.w>.5){vec3 c=sampleRegion(uv);outColor=vec4(1.-exp(-c*1.25),1);return;}
     vec2 pixel=vec2(u.viewport.y/u.viewport.x,1.)/720.;
@@ -35,5 +64,5 @@ void main(){
     }
     c+=bloom*.125*(.65+u.appearance.z*.55)*u.control.y;
     c*=1.-.33*smoothstep(.30,1.4,length(p));
-    outColor=vec4(1.-exp(-max(c,vec3(0))*1.4),1);
+    outColor=vec4(named(1.-exp(-max(c,vec3(0))*1.4)),1);
 }

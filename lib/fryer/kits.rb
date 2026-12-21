@@ -44,6 +44,26 @@ module Fryer
           end
         end
 
+        fragment :fryer_meter_damage do |previous:, current:|
+          parallel do
+            fill ticks: 78, from: previous, to: current, ease: :out_quad
+            stretch_y ticks: 55, from: 1.7, to: 1, ease: :out_elastic
+            shake ticks: 24, from: 9, to: 0, ease: :out_quad
+            flash ticks: 18, from: 0.9, to: 0, ease: :out_quad
+            glow ticks: 52, from: 2, to: 0, ease: :out_quad
+            distortion ticks: 54, from: 1, to: 0, ease: :out_quad
+          end
+        end
+
+        fragment :fryer_meter_gain do |previous:, current:|
+          parallel do
+            fill ticks: 68, from: previous, to: current, ease: :out_quad
+            stretch_y ticks: 65, from: 1.5, to: 1, ease: :out_elastic
+            flash ticks: 24, from: 0.6, to: 0, ease: :out_quad
+            glow ticks: 65, from: 2, to: 0, ease: :out_quad
+          end
+        end
+
         fragment :fryer_gravity do |color:, radius:, strength:, count: 70|
           sequence do
             parallel do

@@ -18,8 +18,7 @@ bash build.sh
 ```
 
 **Shader gallery is now the primary executable.** It opens a five-by-five
-overview of 25 shader-authored scenes. Every tile samples its compiled recipe on a staggered looping timeline and runs the same GPU passes as the full view. Hover a tile to identify it in the window
-title; click to open, or use left/right to select. Space retriggers, G returns to
+overview of 25 shader-authored scenes. Every tile samples its compiled recipe on a staggered looping timeline and runs the same GPU passes as the full view. Every tile has its exact recipe ID in the image, highlighted on hover, and the focused scene shows its ID at the top. Hover also identifies it in the window title; click to open, or use left/right to select. Space retriggers, G returns to
 the overview, A toggles autoplay, up/down changes heat, W/S changes the recipe
 power binding, R enables reduced motion, and Escape backs out to the overview (Escape there quits).
 
@@ -221,3 +220,13 @@ No scaffolding command overwrites the authored implementations.
 
 Presentation must never silently mutate gameplay. Hitstop will be an explicit
 host policy, not a side effect of sampling a visual recipe.
+
+### Reactive meters
+
+`fryer_meter_damage` and `fryer_meter_gain` are reusable juice-kit fragments
+with `previous:` and `current:` scalar bindings (normalized 0–1).
+`fryer::Meter` samples those authored recipes while retaining an authoritative
+displayed fill, a separate animated damage/gain trail, and the sampled effect
+channels. Repeated damage starts from the current trail instead of snapping.
+The shared GLSL `fryerMeter` material renders the filled amount, lingering
+damage, gain, segmented chassis, edge flash and emissive glow.

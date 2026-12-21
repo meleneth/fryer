@@ -13,6 +13,8 @@ struct alignas(16) ShaderUniforms {
     std::array<float,4> control{};  // scene index, heat, reduced motion, overview
     std::array<float,4> motion{};   // shake x/y in pixels, rise in pixels, numeric counter
     std::array<float,4> region{0,0,1,1}; // normalized source texture rectangle for isolated post effects
+    std::array<std::uint32_t,8> label{}; // 32 packed ASCII characters
+    std::array<float,4> label_style{}; // length, emphasis, bottom placement
 };
 // Bounded, renderer-independent instance payload. Geometry is in reference
 // pixels (720-pixel-high design canvas), with +y down, angle in radians.
@@ -30,9 +32,10 @@ static_assert(sizeof(EffectQuad)==48);
 static_assert(sizeof(EffectBatch)==3088);
 unsigned effect_count(const Frame& frame);
 unsigned pack_effect_batch(const Frame& frame,unsigned first,float aspect,EffectBatch& batch,Point anchor={});
-static_assert(sizeof(ShaderUniforms)==128);
+static_assert(sizeof(ShaderUniforms)==176);
 static_assert(alignof(ShaderUniforms)==16);
 static_assert(offsetof(ShaderUniforms,post)==48);
+void shader_label(ShaderUniforms& uniforms,std::string_view name,bool emphasized,bool bottom);
 ShaderUniforms shader_uniforms(const Frame& frame, Tick age, Tick length, unsigned width, unsigned height,
                                unsigned scene, Color base, Settings settings, bool overview=false);
 }

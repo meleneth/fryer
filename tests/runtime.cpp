@@ -1,6 +1,7 @@
 #include "fryer/runtime.hpp"
 #include "fryer/player.hpp"
 #include "fryer/shader.hpp"
+#include "fryer/meter.hpp"
 #include <iostream>
 #include <cstdlib>
 #include <limits>
@@ -127,6 +128,25 @@ int main() {
     check(ease(Ease::out_elastic,0)==0 && ease(Ease::out_elastic,1)==1);
     check(ease(Ease::out_elastic,.15f)>1);
     check(ease(Ease::out_bounce,0)==0 && ease(Ease::out_bounce,1)==1);
+
+    const std::array meter_params{Parameter{"previous",1,0,1},Parameter{"current",1,0,1}};
+    const std::array meter_tracks{Track{Kind::fill,0,40,Scalar{0,0,1},Scalar{0,1,1},Ease::linear,{},0}};
+    const Recipe meter_recipe{"meter",meter_tracks,meter_params};
+    Meter meter;
+    meter.update(1,0,meter_recipe,meter_recipe);
+    meter.update(.5f,10,meter_recipe,meter_recipe);
+    check(meter.frame(10).fill==.5f && meter.frame(10).trail==1.f);
+    check(meter.frame(30).trail==.75f);
+    meter.update(.25f,30,meter_recipe,meter_recipe);
+    check(meter.frame(30).trail==.75f);
+    check(meter.frame(70).trail==.25f);
+    meter.update(.8f,80,meter_recipe,meter_recipe);
+    check(meter.frame(80).fill==.8f && meter.frame(80).trail==.25f);
+    meter.update(.2f,0,meter_recipe,meter_recipe);
+    check(meter.frame(0).fill==.2f && meter.frame(0).trail==.2f);
+    auto label_uniforms=shader_uniforms({},0,1,100,100,0,{}, {});
+    shader_label(label_uniforms,"health_damage",true,false);
+    check(label_uniforms.label_style[0]==13 && (label_uniforms.label[0]&255U)=='h');
 
     Player player;
     check(player.emit(r,10,{100,200},42));

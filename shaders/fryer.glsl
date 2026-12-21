@@ -173,3 +173,33 @@ vec3 gravityBurst(vec2 p,float t,float phase,float value,vec3 col){
 
     return c;
 }
+
+// Parameterized health/progress meter in local [0,1] coordinates.
+// The real amount is always visible immediately; trail shows only presentation.
+vec4 fryerMeter(vec2 uv,float fill,float trail,float glow,float flash,float t,vec3 col,float divisions,float aspect){
+    vec2 q=uv-.5;
+    // Aspect-aware signed distance, including a transparent halo outside the frame.
+    float a=max(aspect,1.);
+    vec2 p=vec2(q.x*a,q.y);
+    float d=boxSdf(p,vec2(a*.48,.35),.22);
+    float inside=mask(d);
+    float f=clamp(fill,0.,1.),lag=clamp(trail,0.,1.);
+    float x=clamp((uv.x-.02)/.96,0.,1.);
+    float live=step(x,f)*step(.001,f)*inside;
+    float loss=step(f,x)*step(x,lag)*step(.001,lag-f)*inside;
+    float gain=step(lag,x)*step(x,f)*step(.001,f-lag)*inside;
+    float fluid=.72+.20*sin(x*20.-t*10.+sin(uv.y*8.));
+    float seams=divisions>1.?1.-.68*smoothstep(.86,.97,fract(x*divisions)):1.;
+    vec3 rgb=vec3(.025,.043,.065)*inside;
+    rgb+=col*live*seams*(fluid+.65*glow+.34*exp(-abs(q.y+.20)*15.));
+    rgb+=loss*vec3(1.,.24,.045)*(.60+flash*.8);
+    rgb+=gain*vec3(.65,1.,.72)*(.35+glow*.42);
+    rgb+=col*neon(d,.045)*(.38+glow*.42);
+    float front=exp(-abs(x-f)*a*18.)*inside*step(.001,f);
+    rgb+=vec3(1.,.88,.7)*front*(.22+flash*2.);
+    rgb+=col*neon(d,.19)*glow*.18;
+    // Short diagonal sparks and white-hot travel at the changing edge.
+    float sparks=pow(max(0.,sin(x*96.+q.y*12.-t*22.)),14.);
+    rgb+=vec3(1.,.52,.13)*sparks*exp(-abs(x-f)*a*5.)*exp(-abs(q.y)*4.)*flash;
+    return vec4(rgb,clamp(inside+neon(d,.15)*(.24+glow*.18),0.,1.));
+}

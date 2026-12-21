@@ -190,6 +190,7 @@ public:
                 tile(cmd,pass,preview,local,total,i,settings,bounds);
                 post_bounds[i]=bounds;
                 post_values[i]=shader_uniforms(preview,local,total,unsigned(std::max(1,bounds.w)),unsigned(std::max(1,bounds.h)),i,colors[i],settings);
+                shader_label(post_values[i],ids[i],i==selected,true);
             }
         } else {
             tile(cmd,pass,state,age,length,selected,settings,{0,0,static_cast<int>(w),static_cast<int>(h)});
@@ -200,8 +201,9 @@ public:
         if(overview) {
             for(unsigned i=0;i<ids.size();++i) post_tile(cmd,pass,post_values[i],post_bounds[i]);
         } else {
-            post_tile(cmd,pass,shader_uniforms(state,age,length,w,h,selected,colors[selected],settings),
-                      {0,0,static_cast<int>(w),static_cast<int>(h)});
+            auto values=shader_uniforms(state,age,length,w,h,selected,colors[selected],settings);
+            shader_label(values,ids[selected],true,false);
+            post_tile(cmd,pass,values,{0,0,static_cast<int>(w),static_cast<int>(h)});
         }
         SDL_EndGPURenderPass(pass);
         return SDL_SubmitGPUCommandBuffer(cmd);

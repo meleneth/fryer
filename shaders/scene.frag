@@ -52,13 +52,11 @@ vec3 scene(vec2 p,int m,float t,float phase,float fill,float glow,float dissolve
         c+=col*sphere*(.08+neon(hex(cell,.42),.025)*.30)*fill;
         c+=col*neon(r-.56,.015)*(1.+glow)+vec3(.7,.9,1.)*neon(r-phase*.85,.02)*envelope;
     }else if(m==7||m==8){ // health / XP: actual masked animated fill, segmented chassis
-        float d=boxSdf(p,vec2(.73,.105),.04);
-        c+=material(p,d,col,t,.4);
-        float f=step((p.x+.70)/1.4,fill)*mask(boxSdf(p,vec2(.70,.075),.025));
-        float fluid=.65+.35*sin(p.x*20.+sin(p.y*35.)*2.-t*8.);
-        c+=col*f*(fluid+glow*.28)+col*neon(p.x-(-.7+1.4*fill),.012)*mask(d);
-        c*=1.-.25*step(.84,fract((p.x+.7)*9.))*mask(d);
-        c+=col*neon(d-.03,.012)*.35;
+        vec2 meterUV=p/vec2(1.52,.30)+.5;
+        if(all(greaterThanEqual(meterUV,vec2(0)))&&all(lessThanEqual(meterUV,vec2(1)))){
+            vec4 meter=fryerMeter(meterUV,fill,fill,glow,envelope*.3,t,col,8.,5.);
+            c+=meter.rgb*meter.a;
+        }
     }else if(m==9){ // cooldown: arc sweep, mechanical radial segments
         c+=material(p,hex(p,.25),col,t,.6);
         c+=col*(arcMask(p,.39,fill)*1.5+neon(r-.46,.007)*step(.3,cos(a*24.)));
